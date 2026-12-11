@@ -43,3 +43,29 @@ def test_no_header_rows_in_facts(catalog):
 
 def test_table_row_count(catalog):
     assert sum(1 for f in catalog.facts if f.source_type == "table") == 466
+
+
+# ---------- every table value is on its cited page ----------
+
+def _flat(text: str) -> str:
+    """Join wrapped lines and collapse spaces. Nothing else is changed."""
+    return " ".join((text or "").split())
+
+
+def test_every_table_value_is_found_on_its_cited_page(catalog, pdf_dir):
+    """Hard rule 2, checked against the PDFs: value_raw must be in the text of the cited page of the cited file.
+
+    One rule for every row. No row has a special case.
+    """
+    import pdfplumber
+
+    table_facts = [f for f in catalog.facts if f.source_type == "table"]
+    pages: dict[tuple[str, int], str] = {}
+    for source_file in sorted({f.source_file for f in table_facts}):
+        with pdfplumber.open(pdf_dir / source_file) as pdf:
+            for number, page in enumerate(pdf.pages, start=1):
+                pages[(source_file, number)] = _flat(page.extract_text())
+    missing = [f"{f.source_file} p.{f.page} | {f.attribute_printed} | {f.value_raw}"
+               for f in table_facts if _flat(f.value_raw) not in pages.get((f.source_file, f.page), "")]
+    assert len(table_facts) == 466
+    assert not missing, f"{len(missing)} of {len(table_facts)} table values are not on their cited page:\n" + "\n".join(missing)

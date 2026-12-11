@@ -572,3 +572,25 @@ def test_fp4_ranking_reason_does_not_claim_a_different_unit(customer):
     ranking = customer.search_products([{"field": "fp4_tflops", "op": "stated"}], sort_by="fp4_tflops")["ranking"]
     assert ranking["comparable"] is False and "order" not in ranking
     assert "by rule it is not ranked" in ranking["reason"] and "on a different unit" not in ranking["reason"]
+
+
+# ---------- a partial name and end-of-life products (decision 22) ----------
+
+def test_a_name_that_identifies_one_product_resolves_to_an_eol_product(customer):
+    result = customer.get_product("TX2")
+    assert result["product"] == "Jetson TX2"
+    assert result["end_of_life"]["lifecycle_label"] == "End of life"
+    assert result["end_of_life"]["handoff_logged"]["reason"] == "replacement_wanted"
+    assert len(log_lines(customer)) == 1
+
+
+@pytest.mark.parametrize("partial", ["Industrial", "Jetson T", "Jetson"])
+def test_an_ambiguous_partial_name_lists_no_eol_name(customer, partial):
+    # Each of these is part of more than one product name, and at least one of those products is end of life.
+    containing = [row["product_name"] for row in customer.products if partial.casefold() in row["product_name"].casefold()]
+    assert len(containing) > 1 and any(name in EOL_NAMES for name in containing)
+    with pytest.raises(CatalogError) as error:
+        customer.get_product(partial)
+    assert "Did you mean" in str(error.value)
+    assert not any(name in str(error.value) for name in EOL_NAMES)
+    assert not log_lines(customer)  # nothing was resolved, so no hand-off is logged

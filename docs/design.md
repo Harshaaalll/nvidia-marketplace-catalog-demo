@@ -90,7 +90,8 @@ not on the TOPS row [13].
   - Edit the file only when Claude Desktop is fully quit. Back it up first [51].
 
 ## 8. Test plan
-- `test_extraction.py`: the 44 golden values in `docs/datasheet_notes.md`, value and page.
+- `test_extraction.py`: the 44 golden values in `docs/datasheet_notes.md`, value and page. Every table value
+  (466) must be found in the text of its cited page of its cited PDF, by one rule for every row.
 - `test_catalog.py`: 20 products, unique ids, Products and Sources match cell for cell, ranges and numbers
   parsed, the three EOL products, summary facts, every derived value has a rule, two builds give the same cells in every sheet and the same file bytes
   (workbook dates and zip entry dates are pinned).

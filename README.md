@@ -19,7 +19,7 @@ All numbers in this README come from the build log or from the tests. Nothing is
 | Printed attribute names | 77, all mapped. 0 unmapped, 0 unparsed values, 0 duplicate rows, 0 malformed rows |
 | Products sheet | 20 rows, 95 columns. 645 of 1,900 cells are filled |
 | QA flags | 89: 10 for customers, 79 for Sales |
-| Tests | 140 pass |
+| Tests | 145 pass |
 
 ---
 
@@ -157,7 +157,14 @@ The choices behind it:
 ## 5. Where extraction fell short
 
 Table extraction: 466 table values were read. None failed to parse, and all 77 attribute names were mapped.
-The tests compare 44 reference values from the datasheet notes with the catalog, value and page.
+Two automatic checks run in the tests:
+
+- **466 of 466 table values are found in the text of their cited page.** A test opens each cited PDF page, joins
+  wrapped lines, collapses spaces and looks for the value as printed. One rule covers every row. This proves the
+  value is on that page. It does not prove the row: 145 of the values are 3 characters or shorter ("Yes", "2").
+- **44 reference values** from the datasheet notes are compared with the catalog: product, attribute, value,
+  file and page. This is the check on the row.
+
 (Reference values checked by hand: **N, to be filled in by the author.**)
 
 The summary paragraph is where it falls short. The patterns are generic by rule: none may exist for one
@@ -254,11 +261,11 @@ None of this is in the build. Section 9 says how I would add it without giving u
 
 ## 7. Tests
 
-`pytest -q` runs 140 tests in four files:
+`pytest -q` runs 145 tests in four files:
 
 | File | What it checks |
 | --- | --- |
-| `tests/test_extraction.py` | 44 reference values, value and page, against the built catalog |
+| `tests/test_extraction.py` | 44 reference values, value and page. Every table value (466) is found on its cited PDF page |
 | `tests/test_catalog.py` | Shape, sources on every value, modes, blanks, summary facts, flags, relationships, two builds identical |
 | `tests/test_no_llm.py` | No AI library import and no AI API host under `src/rf_catalog/` |
 | `tests/test_agent_tools.py` | The five demo queries, two pocket queries, mode rules, comparability, hand-off log, server start |
