@@ -1,0 +1,9 @@
+# Pinned direct dependencies. Python 3.11+ (built and tested on 3.12.10).
+# Pipeline (PDFs in, Excel out, no LLM)
+pdfplumber==0.11.11
+openpyxl==3.1.5
+PyYAML==6.0.4
+# Agent (local MCP tool server for Claude Desktop)
+mcp==2.3.0
+# Tests
+pytest==9.2.0

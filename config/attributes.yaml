@@ -1,0 +1,152 @@
+# Attribute dictionary: printed attribute name -> canonical key, type, unit, mode, tier, and why it matters.
+# type: number | range | bool | text | list | dimensions
+# mode: base | super (only for attributes that exist in both power modes)
+# tier: core (used to filter, compare or recommend) | detail (kept for lookups)
+# The order here is the column order in the Products sheet (core first, then detail).
+# A printed attribute that is not listed here is still kept in Facts and flagged `unmapped_attribute`.
+
+unit_slugs: {W: w, V: v, GB: gb, GB/s: gbps, TOPS: tops, TFLOPS: tflops, "°C": c, g: g, mm: mm, GbE: gbe, USD: usd}
+
+# Columns that open the Products sheet. The last three are attribute keys from the table.
+identity_columns: [product_id, product_name, product_type, manufacturer, platform, module_family, compute_module, lifecycle_status]
+
+attributes:
+  # ---- Identity and compatibility
+  "Device Type": {key: device_type, type: text, tier: core, why: "Module, developer kit or board kit. A customer must not buy a kit when they need a module."}
+  "Manufacturer": {key: manufacturer, type: text, tier: core, why: "Who makes it. Partner systems are not made by NVIDIA."}
+  "Product Line": {key: product_line, type: text, tier: detail, why: "The vendor's own series name."}
+  "Lifecycle Status": {key: lifecycle_status, type: text, tier: core, why: "End-of-life products must not be recommended to customers."}
+  "Compute Platforms": {key: compute_platform, type: text, tier: core, why: "Jetson or IGX. IGX is the industrial and safety line."}
+  "Compute Module Families": {key: module_family, type: text, tier: core, why: "Links a system or kit to the module family it is built on."}
+  "Compute Modules": {key: compute_module, type: text, tier: core, why: "The exact module inside a system, when the datasheet names it."}
+
+  # ---- Performance
+  "Max AI Performance (TOPS)": {key: ai_perf, type: number, unit: TOPS, mode: base, tier: core, why: "Headline AI compute. Only comparable on the same basis.", note: "Basis differs by product (INT8 sparse, INT8 dense or not stated). Read ai_perf_basis before ranking."}
+  "Max AI Performance, Super mode (TOPS)": {key: ai_perf_super, type: number, unit: TOPS, mode: super, tier: core, why: "AI compute in Super mode. It needs the Super-mode power envelope.", note: "Super mode value. Never mix with base-mode values."}
+  "AI Performance Basis": {key: ai_perf_basis, type: text, tier: core, why: "Says how the TOPS figure was measured. Without it two TOPS figures are not like for like."}
+  "Max FP4 AI Performance (TFLOPS)": {key: fp4, type: number, unit: TFLOPS, tier: core, why: "The headline metric of the Thor generation.", note: "FP4 TFLOPS and TOPS are different units. Never rank one against the other."}
+  "Max FP32 TFLOPS": {key: fp32, type: number, unit: TFLOPS, mode: base, tier: core, why: "The one compute metric printed for most products, old and new."}
+  "Max FP32 TFLOPS, Super mode": {key: fp32_super, type: number, unit: TFLOPS, mode: super, tier: detail, why: "FP32 compute in Super mode.", note: "Super mode value."}
+
+  # ---- Power
+  "Power Envelope": {key: power, type: range, unit: W, mode: base, tier: core, why: "Decides if a module fits a power budget.", note: "Base mode. Super mode is a separate field."}
+  "Power Envelope, Super mode": {key: power_super, type: range, unit: W, mode: super, tier: core, why: "Power needed to reach the Super-mode performance.", note: "Super mode value."}
+  "Max Power Consumption": {key: max_power_consumption, type: number, unit: W, tier: core, why: "Whole-system power draw, for sizing a supply."}
+  "Power Input": {key: power_input, type: range, unit: V, tier: core, why: "Input voltage range. Vehicles and rail need a wide range."}
+
+  # ---- Memory and storage
+  "Memory": {key: memory, type: number, unit: GB, tier: core, why: "Decides which models fit. Also shows which module variant a system uses."}
+  "Memory Type": {key: memory_type, type: text, tier: detail, why: "LPDDR generation."}
+  "Memory Bandwidth (GB/s)": {key: memory_bw, type: number, unit: GB/s, mode: base, tier: core, why: "Limits large-model inference speed.", note: "Base mode. Super mode is a separate field."}
+  "Memory Bandwidth, Super mode (GB/s)": {key: memory_bw_super, type: number, unit: GB/s, mode: super, tier: detail, why: "Memory bandwidth in Super mode.", note: "Super mode value."}
+  "Onboard Storage": {key: storage, type: number, unit: GB, tier: detail, why: "Storage that ships with a system."}
+
+  # ---- Thermal
+  "Cooling": {key: cooling, type: text, tier: core, why: "Fanless is a common hard requirement for dusty or sealed sites."}
+  "Min Operating Temp (device)": {key: op_temp_min, type: number, unit: "°C", tier: core, why: "Ambient limit of the whole device.", note: "Device ambient temperature. Not a module junction or TTP temperature."}
+  "Max Operating Temp (device)": {key: op_temp_max, type: number, unit: "°C", tier: core, why: "Ambient limit of the whole device.", note: "Device ambient temperature. Not a module junction or TTP temperature."}
+  "Operating Temp Condition": {key: op_temp_condition, type: text, tier: core, why: "The condition attached to the temperature range. Always shown with the range."}
+  "Module Max Junction Temperature": {key: module_tj_max, type: number, unit: "°C", tier: core, why: "Silicon limit of a module, for thermal design.", note: "Junction temperature. Not an ambient temperature."}
+  "Module Max TTP Temperature": {key: module_ttp_max, type: number, unit: "°C", tier: core, why: "Thermal transfer plate limit of a module, for heatsink design.", note: "TTP temperature. Not an ambient or junction temperature."}
+
+  # ---- Connectivity and key I/O
+  "Cellular": {key: cellular, type: text, tier: core, why: "4G or 5G is a common filter for remote sites."}
+  "WiFi/Bluetooth": {key: wifi_bluetooth, type: bool, tier: core, why: "A common yes/no question. A missing row means not stated."}
+  "PoE": {key: poe, type: bool, tier: core, why: "Powers cameras over the network cable."}
+  "PoE Port Count": {key: poe_ports, type: number, tier: core, why: "How many cameras can be powered."}
+  "PoE Standard": {key: poe_standard, type: text, tier: core, why: "802.3af gives less power per port than 802.3at."}
+  "PoE Total Power Budget (W)": {key: poe_budget, type: number, unit: W, tier: detail, why: "Total power across all PoE ports."}
+  "Ethernet Ports": {key: ethernet_ports, type: number, tier: core, why: "Number of wired network ports."}
+  "Max Ethernet Speed": {key: max_ethernet_speed, type: number, unit: GbE, tier: core, why: "Fastest wired link."}
+  "GMSL Camera Inputs": {key: gmsl_camera_inputs, type: number, tier: core, why: "Automotive-style cameras over long cables."}
+  "MIPI Camera Inputs": {key: mipi_camera_inputs, type: number, tier: core, why: "Short-cable cameras."}
+  "CAN Bus": {key: can_bus, type: bool, tier: core, why: "Needed for vehicles and robots."}
+  "CAN Port Count": {key: can_ports, type: number, tier: detail, why: "Number of CAN ports."}
+  "SFP/QSFP Ports": {key: sfp_qsfp_ports, type: number, tier: detail, why: "High-speed fibre or DAC ports."}
+  "USB Ports": {key: usb_ports, type: number, tier: detail, why: "Number of USB ports."}
+  "HDMI": {key: hdmi, type: bool, tier: detail, why: "Display output."}
+  "DisplayPort": {key: displayport, type: bool, tier: detail, why: "Display output."}
+  "Serial COM": {key: serial_com, type: bool, tier: detail, why: "Serial ports for industrial devices."}
+  "Serial Port Count": {key: serial_ports, type: number, tier: detail, why: "Number of serial ports."}
+  "Digital IO": {key: digital_io, type: bool, tier: detail, why: "Digital inputs and outputs for sensors and relays."}
+  "Digital I/O Channels (Total)": {key: dio_channels, type: number, tier: detail, why: "Total digital channels."}
+  "Digital Input Channels": {key: di_channels, type: number, tier: detail, why: "Digital inputs."}
+  "Digital Output Channels": {key: do_channels, type: number, tier: detail, why: "Digital outputs."}
+  "M.2 Slot": {key: m2_slot, type: bool, tier: detail, why: "Expansion for storage or radios."}
+  "M.2 Slot Count": {key: m2_slot_count, type: number, tier: detail, why: "Number of M.2 slots."}
+  "M.2 Slots (Key / Size)": {key: m2_slots_detail, type: list, tier: detail, why: "Which M.2 cards fit."}
+  "mPCIe": {key: mpcie, type: bool, tier: detail, why: "Legacy expansion slot."}
+  "Mini-PCIe Slot Count": {key: mpcie_slots, type: number, tier: detail, why: "Number of Mini-PCIe slots."}
+  "PCIe Max Generation": {key: pcie_max_gen, type: number, tier: detail, why: "Fastest PCIe generation."}
+  "SIM Slot": {key: sim_slot, type: bool, tier: detail, why: "Needed for a cellular modem."}
+  "SD/TF Card": {key: sd_card, type: bool, tier: detail, why: "Removable storage."}
+  '2.5" Drive Bays': {key: drive_bays_2_5in, type: number, tier: detail, why: "Room for SATA drives."}
+
+  # ---- Mechanical and environmental
+  "Form Factor": {key: form_factor, type: text, tier: core, why: "Connector and board size. Decides which carrier boards a module fits."}
+  "Dimensions": {key: dimensions, type: dimensions, unit: mm, tier: core, why: "Does it fit the enclosure.", note: "Axis order is as printed and differs between vendors."}
+  "Weight": {key: weight, type: number, unit: g, tier: core, why: "Matters for drones, robots and wall mounting."}
+  "IP Rating": {key: ip_rating, type: text, tier: core, why: "Dust and water protection."}
+  "Mounting Type": {key: mounting, type: list, tier: detail, why: "DIN rail, wall or VESA."}
+  "Shock Rating": {key: shock_rating, type: text, tier: detail, why: "A test standard, kept as text."}
+  "Vibration Rating": {key: vibration_rating, type: text, tier: detail, why: "A test standard, kept as text."}
+  "Humidity Rating": {key: humidity_rating, type: text, tier: detail, why: "Operating humidity."}
+  "Certifications": {key: certifications, type: list, tier: core, why: "Rail, EMC and regional approvals are hard requirements."}
+  "Application Domains": {key: application_domains, type: list, tier: detail, why: "The market the vendor names, for example railway."}
+
+  # ---- Compute detail
+  "CPU Cores": {key: cpu_cores, type: number, tier: detail, why: "Number of CPU cores."}
+  "GPU Architecture": {key: gpu_architecture, type: text, tier: core, why: "The GPU generation (Maxwell to Blackwell)."}
+  "GPU CUDA Cores": {key: gpu_cuda_cores, type: number, tier: detail, why: "Number of CUDA cores."}
+  "Tensor Cores": {key: tensor_cores, type: number, tier: detail, why: "Number of Tensor cores."}
+  "NVDLA Engines": {key: nvdla_engines, type: number, tier: detail, why: "Deep learning accelerators."}
+
+  # ---- Software and ecosystem
+  "SDK Support": {key: sdk_support, type: text, tier: core, why: "The JetPack version a system ships with."}
+  "Marketplace Listings": {key: marketplace_listings, type: text, tier: detail, why: "Where the product is listed."}
+  "Partner Programs": {key: partner_programs, type: text, tier: detail, why: "NVIDIA partner programme membership."}
+
+# Keys that do not come from a table row. They also get a row in the Attributes sheet.
+other_keys:
+  product_id: {type: text, tier: core, why: "Stable key for the product: a slug of the title."}
+  product_name: {type: text, tier: core, why: "The title printed at the top of page 1."}
+  product_type: {type: text, tier: core, why: "Module, kit or edge system. Partner systems have no Device Type row, so this is derived."}
+  platform: {type: text, tier: core, why: "Jetson or IGX, from the Compute Platforms row."}
+  price_usd_list: {type: number, tier: detail, why: "A list price in US dollars, quoted in a summary. Not a quote."}
+  part_number: {type: text, tier: detail, why: "An NVIDIA part number quoted in a summary."}
+  lifecycle_until_year: {type: number, tier: detail, why: "A stated last year of the product lifecycle."}
+  cpu_type: {type: text, tier: detail, why: "CPU core type. Printed only in summaries."}
+  ai_perf_basis_summary: {type: text, tier: detail, why: "A basis that the summary states for its headline figure. The table basis wins.", note: "From the summary line, not the table."}
+  summary_text: {type: text, tier: detail, why: "The full summary paragraph, so the agent can quote what the patterns miss."}
+
+# Columns that close the Products sheet. All come from the summary paragraph.
+summary_columns: [price_usd_list, part_number, lifecycle_until_year, cpu_type, ai_perf_basis_summary, summary_text]
+
+# ---- Summary paragraph: generic patterns only. Nothing here names a product.
+summary:
+  # Units of numeric claims, and the table keys a claim is checked against.
+  claim_units:
+    "INT8 TOPS": {base: ai_perf, super: ai_perf_super, states_basis: true}
+    "FP4 TFLOPS": {base: fp4}
+    "TFLOPS FP16": {}
+    "GFLOPS FP16": {}
+    "TOPS": {base: ai_perf, super: ai_perf_super}
+    "GB/s": {base: memory_bw, super: memory_bw_super}
+    "W": {base: power, super: power_super, range_only: true}
+  # Keywords: the clause that holds the keyword is stored as text, so a "no ..." stays a "no ...".
+  keywords:
+    ecc: "ECC"
+    functional_safety: "functional safety"
+    dgpu: "dGPU"
+    bmc: "BMC"
+    extended_temp: "extended temp"
+    pcie_gen: "PCIe Gen"
+    wifi: "Wi-Fi"
+    safety_mcu: "safety MCU"
+
+# ---- QA: the specs a product of each type is expected to state.
+core_specs_by_type:
+  "System-on-Module": [power, memory, memory_bw, ai_perf, form_factor]
+  "Developer Kit": [power, memory, ai_perf]
+  "Board Kit": [power, memory, ai_perf]
+  "Edge System": [memory, ai_perf, cooling, op_temp_min, op_temp_max, power_input, lifecycle_status, wifi_bluetooth, cellular]

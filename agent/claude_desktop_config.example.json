@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "nvidia-catalog-customer": {
+      "command": "C:\\path\\to\\repo\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "agent.mcp_server"],
+      "env": {
+        "RF_MODE": "customer",
+        "RF_CATALOG_DIR": "C:\\path\\to\\repo\\catalog",
+        "RF_LOG_DIR": "C:\\path\\to\\repo\\logs",
+        "PYTHONPATH": "C:\\path\\to\\repo"
+      }
+    },
+    "nvidia-catalog-sales": {
+      "command": "C:\\path\\to\\repo\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "agent.mcp_server"],
+      "env": {
+        "RF_MODE": "sales",
+        "RF_CATALOG_DIR": "C:\\path\\to\\repo\\catalog",
+        "RF_LOG_DIR": "C:\\path\\to\\repo\\logs",
+        "PYTHONPATH": "C:\\path\\to\\repo"
+      }
+    }
+  }
+}

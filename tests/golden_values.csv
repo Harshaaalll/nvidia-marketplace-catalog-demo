@@ -1,0 +1,45 @@
+product,attribute_printed,value_raw,source_file,page
+Jetson Orin Nano 8GB,Power Envelope,7–15 W,NVIDIA_Jetson_Orin_Nano_8GB_datasheet.pdf,1
+Jetson Orin Nano 8GB,"Power Envelope, Super mode",7–25 W,NVIDIA_Jetson_Orin_Nano_8GB_datasheet.pdf,1
+Jetson Orin Nano 8GB,Memory Bandwidth (GB/s),68,NVIDIA_Jetson_Orin_Nano_8GB_datasheet.pdf,1
+Jetson Orin Nano 8GB,"Memory Bandwidth, Super mode (GB/s)",102,NVIDIA_Jetson_Orin_Nano_8GB_datasheet.pdf,1
+Jetson Orin Nano 8GB,"Max AI Performance, Super mode (TOPS)",67 TOPS,NVIDIA_Jetson_Orin_Nano_8GB_datasheet.pdf,1
+Jetson Orin NX 16GB,Max AI Performance (TOPS),100 TOPS,NVIDIA_Jetson_Orin_NX_16GB_datasheet.pdf,1
+Jetson Orin NX 16GB,GPU CUDA Cores,"1,024",NVIDIA_Jetson_Orin_NX_16GB_datasheet.pdf,1
+Jetson AGX Orin 32GB,AI Performance Basis,"INT8 TOPS (sparse, Base)",NVIDIA_Jetson_AGX_Orin_32GB_datasheet.pdf,1
+Jetson AGX Orin 32GB,"Max AI Performance, Super mode (TOPS)",241 TOPS,NVIDIA_Jetson_AGX_Orin_32GB_datasheet.pdf,1
+Jetson AGX Orin 64GB,Module Max TTP Temperature,80 °C,NVIDIA_Jetson_AGX_Orin_64GB_datasheet.pdf,1
+Jetson AGX Orin Industrial,Power Envelope,15–75 W,NVIDIA_Jetson_AGX_Orin_Industrial_datasheet.pdf,1
+Jetson AGX Orin Industrial,Module Max TTP Temperature,85 °C,NVIDIA_Jetson_AGX_Orin_Industrial_datasheet.pdf,1
+Jetson AGX Thor T5000,Max FP4 AI Performance (TFLOPS),"2,070 TFLOPS",NVIDIA_Jetson_AGX_Thor_T5000_datasheet.pdf,1
+Jetson AGX Thor T5000,Module Max Junction Temperature,115 °C,NVIDIA_Jetson_AGX_Thor_T5000_datasheet.pdf,1
+Jetson T4000,Power Envelope,40–70 W,NVIDIA_Jetson_T4000_datasheet.pdf,1
+Jetson T4000,Max AI Performance (TOPS),600 TOPS,NVIDIA_Jetson_T4000_datasheet.pdf,1
+Jetson TX2,Lifecycle Status,EOL,NVIDIA_Jetson_TX2_datasheet.pdf,1
+Jetson TX2,Form Factor,400-pin B2B (50x87mm),NVIDIA_Jetson_TX2_datasheet.pdf,1
+Jetson Nano,Max FP32 TFLOPS,0.236 TFLOPS,NVIDIA_Jetson_Nano_datasheet.pdf,1
+Jetson Xavier NX 16GB,Memory Bandwidth (GB/s),59.7,NVIDIA_Jetson_Xavier_NX_16GB_datasheet.pdf,1
+IGX T5000,Max FP4 AI Performance (TFLOPS),"2,070 TFLOPS",NVIDIA_IGX_T5000_datasheet.pdf,1
+IGX Orin 700,Max AI Performance (TOPS),"1,705 TOPS",NVIDIA_IGX_Orin_700_datasheet.pdf,1
+IGX Orin 700,Device Type,Board Kit,NVIDIA_IGX_Orin_700_datasheet.pdf,1
+IGX Thor Developer Kit Mini,Dimensions,243.19 × 112.4 × 56.88 mm,NVIDIA_IGX_Thor_Developer_Kit_Mini_datasheet.pdf,1
+Jetson Orin Nano Super Developer Kit,Max Operating Temp (device),35 °C,NVIDIA_Jetson_Orin_Nano_Super_Developer_Kit_datasheet.pdf,1
+reComputer Industrial J2012,Lifecycle Status,EOL,Seeed_Studio_reComputer_Industrial_J2012_datasheet.pdf,2
+reComputer Industrial J2012,Vibration Rating,"3 Grms @ 5 ~ 500 Hz, random, 1 hr/axis",Seeed_Studio_reComputer_Industrial_J2012_datasheet.pdf,2
+reComputer Industrial J2012,IP Rating,IP40,Seeed_Studio_reComputer_Industrial_J2012_datasheet.pdf,2
+NRU-120S,Operating Temp Condition,"Depends on power mode, Depends on installed peripherals",Neousys_NRU_120S_datasheet.pdf,1
+NRU-120S,Certifications,"CE, FCC Class A, EN 55032, EN 55035, MIL-STD-810G",Neousys_NRU_120S_datasheet.pdf,2
+NRU-120S,AI Performance Basis,INT8 TOPS (dense),Neousys_NRU_120S_datasheet.pdf,2
+NRU-120S,Max Power Consumption,30 W,Neousys_NRU_120S_datasheet.pdf,1
+EAC-2100,Application Domains,railway,Vecow_EAC_2100_datasheet.pdf,2
+EAC-2100,GMSL Camera Inputs,4,Vecow_EAC_2100_datasheet.pdf,1
+EAC-2100,Power Input,9–50 V,Vecow_EAC_2100_datasheet.pdf,1
+EAC-2100,Memory,8 GB,Vecow_EAC_2100_datasheet.pdf,1
+EAC-2100,Vibration Rating,"MIL-STD-810G, Method 514.7, Procedure I, Category 4",Vecow_EAC_2100_datasheet.pdf,2
+AIB-MN33-S1,"Max AI Performance, Super mode (TOPS)",117 TOPS,Aetina_AIB_MN33_S1_datasheet.pdf,2
+AIB-MN33-S1,Weight,164 g,Aetina_AIB_MN33_S1_datasheet.pdf,2
+AIB-MN33-S1,Humidity Rating,95% @ 40°C (104°F) (non-condensing),Aetina_AIB_MN33_S1_datasheet.pdf,2
+AIB-MN33-S1,Max Power Consumption,78 W,Aetina_AIB_MN33_S1_datasheet.pdf,1
+Blox - MX1010-1,IP Rating,IP67,AI_Blox_Blox_MX1010_1_datasheet.pdf,1
+Blox - MX1010-1,Compute Module Families,Jetson Nano,AI_Blox_Blox_MX1010_1_datasheet.pdf,2
+Blox - MX1010-1,Dimensions,115 × 41 × 227.2 mm,AI_Blox_Blox_MX1010_1_datasheet.pdf,1

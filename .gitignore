@@ -1,0 +1,33 @@
+# Datasheets and secrets: never commit
+data/datasheets/
+*.pdf
+.env
+.env.*
+
+# The verbatim brief and the kit files stay local (docs/decisions.md, decision 40)
+docs/brief_original.md
+PROMPT.md
+README_FIRST.md
+GRILL_SEED.md
+.claude/skills/
+.claude/settings.local.json
+skills-lock.json
+
+# Throwaway experiments
+scratch/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Logs: only the sample is committed
+logs/*.jsonl
+!logs/followups.sample.jsonl
+
+# Excel lock files
+~$*.xlsx
