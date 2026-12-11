@@ -86,7 +86,8 @@ def test_q3_customer_mode(customer):
     assert names(result["excluded"]) == ["Blox - MX1010-1"]
     assert "cellular is 4G/LTE" in result["excluded"][0]["reasons"][0]
     # Only the reComputer J2012 would otherwise match. NRU-120S fails on cellular, so it is not counted.
-    assert result["end_of_life_not_shown"] == {"count": 1, "say": "1 end-of-life product not shown."}
+    assert result["end_of_life_not_shown"]["count"] == 1
+    assert result["end_of_life_not_shown"]["say"] == "1 end-of-life product not shown."
     assert not any(name in json.dumps(result) for name in EOL_NAMES)
     assert "AIB-MN33-S1" in result["summaries"]  # the summary text travels with a partial match
 
@@ -294,6 +295,63 @@ def test_customer_mode_never_lists_an_eol_product_in_any_search(customer):
     assert not any(name in str(error.value) for name in EOL_NAMES)  # no EOL name in a "did you mean" either
 
 
+def test_eol_count_covers_only_the_rows_that_would_have_been_shown(customer, sales):
+    # Decision 24. All three EOL products match this filter. Only the ones inside `limit` are counted.
+    only_eol = [{"field": "lifecycle_status", "op": "eq", "value": "EOL"}]
+    for limit, expected in ((1, 1), (2, 2), (5, 3)):
+        result = customer.search_products(only_eol, limit=limit)
+        assert result["end_of_life_not_shown"]["count"] == expected, limit
+        assert result["matches"] == [] and result["matches_total"] == 0
+    # Query 4: three EOL products fit a 75 W budget. Only one would have been in the rows shown: Sales mode
+    # shows NRU-120S as its third partial match. So the customer line says 1, not 3.
+    budget = [{"field": "power_max_w", "op": "lte", "value": 75}]
+    shown_in_sales = sales.search_products(budget, sort_by="ai_perf_tops", limit=4)
+    would_show = [e["product"] for e in shown_in_sales["matches"] + shown_in_sales["partial_matches"]
+                  if "EOL" in (e.get("lifecycle_status") or "")]
+    assert would_show == ["NRU-120S"]
+    result = customer.search_products(budget, sort_by="ai_perf_tops", limit=4)
+    assert result["end_of_life_not_shown"]["count"] == 1
+    # An EOL product that fails the request is never counted.
+    failing = customer.search_products([{"field": "cellular", "op": "eq", "value": "5G"},
+                                        {"field": "cooling", "op": "eq", "value": "Fan/Fanless"}], limit=20)
+    assert failing["end_of_life_not_shown"]["count"] == 0
+
+
+def test_ranking_block_covers_only_the_matches_shown(customer):
+    result = customer.search_products([{"field": "power_max_w", "op": "lte", "value": 75}],
+                                      sort_by="ai_perf_tops", limit=2)
+    ranking = result["ranking"]
+    shown = names(result["matches"])
+    assert shown == ["Jetson T4000", "Jetson AGX Orin 64GB"] == ranking["order"]
+    assert [entry["product"] for entry in ranking["basis"]] and {e["product"] for e in ranking["basis"]} == set(shown)
+    caveats = " ".join(ranking["caveats"])
+    assert "Jetson T4000" in caveats and "Jetson AGX Orin 64GB" in caveats
+    for other in ("Jetson AGX Orin 32GB", "Jetson AGX Orin Industrial", "Jetson Xavier NX 16GB", "Jetson Nano"):
+        assert other not in json.dumps(ranking), other
+    assert ranking["covers"] == "the 2 matches shown, out of 10" and result["matches_total"] == 10
+
+
+def test_a_ranking_that_is_not_comparable_puts_rows_in_name_order(sales):
+    result = sales.search_products(names=["NRU-120S", "Jetson AGX Orin 64GB", "Jetson AGX Orin 32GB"], sort_by="ai_perf_tops")
+    assert result["ranking"]["comparable"] is False and "order" not in result["ranking"]
+    assert names(result["matches"]) == sorted(names(result["matches"]))
+    # NRU-120S (dense) outside the rows shown does not block a ranking of the rows shown.
+    top = sales.search_products([{"field": "ai_perf_tops", "op": "stated"}], sort_by="ai_perf_tops", limit=3)
+    assert "NRU-120S" not in names(top["matches"]) and top["ranking"]["comparable"] is True
+
+
+def test_replacement_handoff_is_logged_once_per_product_per_run(customer):
+    first = customer.get_product("Jetson TX2")
+    again = customer.get_product("Jetson TX2", fields=["power_max_w"])
+    compared = customer.compare_products(["Jetson TX2", "Jetson Nano"])
+    assert first["end_of_life"]["handoff_logged"]["logged"] is True
+    assert again["end_of_life"]["handoff_logged"]["new_log_line"] is False
+    assert compared["products"][0]["end_of_life"]["handoff_logged"]["new_log_line"] is False
+    assert [line["requirements"]["product"] for line in log_lines(customer)] == ["Jetson TX2"]
+    customer.get_product("NRU-120S")  # another product gets its own line
+    assert [line["requirements"]["product"] for line in log_lines(customer)] == ["Jetson TX2", "NRU-120S"]
+
+
 def test_customer_mode_names_no_eol_product_when_it_was_not_asked_for(customer):
     current = [row["product_name"] for row in customer.products if not customer._is_eol(row)]
     for name in current:
@@ -369,3 +427,148 @@ def test_mcp_server_exposes_the_five_tools():
     tools = asyncio.run(mcp_server.mcp.list_tools())
     assert sorted(tool.name for tool in tools) == [
         "compare_products", "get_product", "list_attributes", "request_followup", "search_products"]
+    # Both servers expose the same tool names, so every description starts with the mode it runs in.
+    assert mcp_server.MODE in ("customer", "sales")
+    for tool in tools:
+        assert tool.description.startswith(f"Mode: {mcp_server.MODE}."), tool.name
+    assert mcp_server.mcp.instructions.startswith(f"Mode: {mcp_server.MODE}.")
+
+
+@pytest.mark.parametrize("mode", ["customer", "sales"])
+def test_mode_is_read_from_rf_mode_at_start(mode, workbook_path, tmp_path):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parents[1]
+    code = ("import asyncio; from agent import mcp_server as s; tools = asyncio.run(s.mcp.list_tools()); "
+            "print(s.mcp.instructions.split('.')[0]); print(sorted({t.description.splitlines()[0].split('.')[0] for t in tools}))")
+    env = dict(os.environ, RF_MODE=mode, RF_CATALOG_DIR=str(workbook_path.parent), RF_LOG_DIR=str(tmp_path), PYTHONPATH=str(repo))
+    # Run from a folder outside the repo, with only the repo root on PYTHONPATH, as Claude Desktop does.
+    done = subprocess.run([sys.executable, "-c", code], env=env, cwd=tmp_path, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split("\n")[:2] == [f"Mode: {mode}", f"['Mode: {mode}']"]
+
+
+def test_a_wrong_rf_mode_stops_the_server_at_start(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parents[1]
+    env = dict(os.environ, RF_MODE="admin", PYTHONPATH=str(repo))
+    done = subprocess.run([sys.executable, "-m", "agent.mcp_server"], env=env, cwd=tmp_path, capture_output=True,
+                          text=True, timeout=120, stdin=subprocess.DEVNULL)
+    assert done.returncode == 2 and "RF_MODE must be one of" in done.stderr and done.stdout == ""
+
+
+# ---------- fixes from the independent code review ----------
+
+def test_excluded_row_carries_the_source_of_the_value_that_failed(customer):
+    """Hard rule 2: a reason is never a value without a file, a page and a source type."""
+    blox = customer.search_products(QUERY_3)["excluded"][0]
+    assert blox["product"] == "Blox - MX1010-1" and blox["source_file"].endswith(".pdf")
+    failed = blox["failed_checks"]
+    assert [check["field"] for check in failed] == ["cellular"]
+    assert failed[0]["value"] == "4G/LTE" and failed[0]["page"] >= 1 and failed[0]["source_type"] == "table"
+
+
+def test_excluded_row_keeps_the_super_mode_value(customer):
+    result = customer.search_products([{"field": "ai_perf_tops", "op": "gte", "value": 60}], limit=20)
+    nano = next(entry for entry in result["excluded"] if entry["product"] == "Jetson Orin Nano 8GB")
+    super_mode = nano["failed_checks"][0]["super_mode"]
+    assert nano["failed_checks"][0]["value"] == 40
+    assert super_mode["value"] == 67 and super_mode["meets_requirement"] is True and super_mode["page"] >= 1
+
+
+def test_a_derived_value_always_travels_with_its_rule(customer):
+    """Hard rule 2: customer mode does not see the derived_value flag, so the rule sits on the value."""
+    result = customer.get_product("EAC-2100")
+    derived = [value for value in result["values"] if value["source_type"] == "derived"]
+    assert derived and all(value["rule"] for value in derived)
+    assert result["identity_sources"]["product_type"]["source_type"] == "derived"
+    assert result["identity_sources"]["product_type"]["rule"]
+    entry = customer.search_products(QUERY_3)["matches"][0]
+    assert all(source["page"] >= 1 and source["source_type"] for source in entry["identity_sources"].values())
+
+
+def test_a_blank_side_is_not_a_difference(customer):
+    result = customer.compare_products(["Jetson AGX Orin 64GB", "Jetson Orin NX 16GB"],
+                                       ["wifi_bluetooth", "poe", "cellular", "power_max_w"])
+    assert result["different"] == ["power_max_w"] and result["same"] == []
+    assert result["not_compared"]["fields"] == ["wifi_bluetooth", "poe", "cellular"]
+    assert "never means 'No'" in result["not_compared"]["why"]
+
+
+def test_compare_on_temperature_brings_the_printed_condition(customer):
+    result = customer.compare_products(["EAC-2100", "AIB-MN33-S1"], ["op_temp_min_c", "op_temp_max_c"])
+    condition = next(row for row in result["rows"] if row["field"] == "op_temp_condition")
+    assert all(side["value"] and side["page"] >= 1 for side in condition["values"].values())
+
+
+def test_sort_on_temperature_brings_the_printed_condition(customer):
+    result = customer.search_products([], product_type="Edge System", sort_by="op_temp_min_c", sort_order="asc")
+    assert any("conditions" in entry for entry in result["matches"])
+
+
+def test_sort_order_asc_shows_the_lowest_first(customer):
+    stated = [{"field": "power_max_w", "op": "stated"}]
+    high = customer.search_products(stated, product_type="System-on-Module", sort_by="power_max_w", limit=3)
+    low = customer.search_products(stated, product_type="System-on-Module", sort_by="power_max_w", limit=3,
+                                   sort_order="asc")
+    watts = lambda result: [entry["checks"][0]["value"] for entry in result["matches"]]
+    assert watts(high) == sorted(watts(high), reverse=True) and high["ranking"]["sort_order"] == "highest first"
+    assert watts(low) == sorted(watts(low)) and low["ranking"]["sort_order"] == "lowest first"
+    assert max(watts(low)) <= min(watts(high))
+    assert low["ranking"]["order"] == names(low["matches"])
+    with pytest.raises(CatalogError, match="sort_order"):
+        customer.search_products(stated, sort_by="power_max_w", sort_order="up")
+
+
+@pytest.mark.parametrize("requirement, message", [
+    ({"field": "cellular", "op": "eq", "value": True}, "not a yes/no field"),
+    ({"field": "cellular", "op": "in", "value": "5G,4G/LTE"}, "needs a list"),
+    ({"field": "cellular", "op": "eq"}, "needs a value"),
+    ({"field": "cellular", "op": "eq", "value": ["5G"]}, "needs one value"),
+])
+def test_a_loosely_typed_filter_is_an_error_not_an_empty_result(customer, requirement, message):
+    with pytest.raises(CatalogError, match=message):
+        customer.search_products([requirement])
+
+
+def test_text_true_and_yes_mean_the_printed_yes(customer):
+    by_text = customer.search_products([{"field": "poe", "op": "eq", "value": "true"}], limit=20)
+    by_bool = customer.search_products([{"field": "poe", "op": "eq", "value": True}], limit=20)
+    printed = customer.search_products([{"field": "poe", "op": "eq", "value": "Yes"}], limit=20)
+    assert names(by_text["matches"]) == names(by_bool["matches"]) == names(printed["matches"]) != []
+
+
+def test_contains_ignores_spaces(customer):
+    result = customer.search_products([{"field": "certifications", "op": "contains", "value": "EN 50155"}], limit=20)
+    assert "EAC-2100" in names(result["matches"])
+
+
+def test_unknown_product_type_is_an_error_not_an_empty_result(customer):
+    with pytest.raises(CatalogError, match="Unknown product_type 'SOM'.*System-on-Module"):
+        customer.search_products([], product_type="SOM")
+    assert customer.search_products([], product_type="system-on-module")["matches_total"] > 0
+
+
+def test_sort_needs_one_number_field(customer):
+    with pytest.raises(CatalogError, match="needs a number field"):
+        customer.search_products([{"field": "cellular", "op": "stated"}], sort_by="cellular")
+    two = customer.search_products([], sort_by=["power_min_w", "power_max_w"], limit=3)["ranking"]
+    assert two["comparable"] is False and "order" not in two and "Several sort fields" in two["reason"]
+
+
+def test_limit_is_never_below_one(customer):
+    result = customer.search_products([{"field": "cellular", "op": "eq", "value": "5G"}], limit=-1)
+    assert len(result["matches"]) == 1 and result["matches_total"] == 2
+
+
+def test_fp4_ranking_reason_does_not_claim_a_different_unit(customer):
+    ranking = customer.search_products([{"field": "fp4_tflops", "op": "stated"}], sort_by="fp4_tflops")["ranking"]
+    assert ranking["comparable"] is False and "order" not in ranking
+    assert "by rule it is not ranked" in ranking["reason"] and "on a different unit" not in ranking["reason"]

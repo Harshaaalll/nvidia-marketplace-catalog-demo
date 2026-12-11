@@ -33,6 +33,7 @@ FOLLOWUP_OWNERS = {
 }
 SOURCE_CELL = re.compile(r"^(?P<file>.+\.pdf), p\.(?P<page>\d+) \((?P<type>table|summary|derived)\)$")
 MAX_PARTIALS = 3
+MAX_LIMIT = 50
 # Facts keys that are only what one summary clause says. They are never used to filter, sort or compare.
 SUMMARY_ONLY_PREFIXES = ("summary_claim_", "summary_kw_")
 # When a field has no table row, a different table row may still bear on the question. It is shown next to
@@ -110,8 +111,8 @@ def _test(value, op: str, target) -> bool:
         if left is None or right is None:
             raise CatalogError(f"The operator '{op}' needs numbers, got {value!r} and {target!r}.")
         return {"lt": left < right, "lte": left <= right, "gt": left > right, "gte": left >= right}[op]
-    if op == "contains":
-        return str(target).strip().casefold() in str(value).casefold()
+    if op == "contains":  # spaces are ignored, so "EN 50155" finds the printed "EN50155"
+        return "".join(str(target).casefold().split()) in "".join(str(value).casefold().split())
     if op == "in":
         options = target if isinstance(target, (list, tuple)) else [target]
         return any(_test(value, "eq", option) for option in options)
@@ -128,15 +129,19 @@ class CatalogAPI:
             raise CatalogError(f"RF_MODE must be one of {MODES}, got {mode!r}.")
         self.mode = mode
         self.log_dir = Path(log_dir) if log_dir else None
+        self._handoffs_logged: set[str] = set()  # products with a "replacement_wanted" line in this server run
         path = Path(catalog_dir)
         path = path if path.suffix == ".xlsx" else path / WORKBOOK_NAME
         workbook = load_workbook(path, read_only=True, data_only=True)
         sheets = {}
-        for name in ("Products", "Sources", "Attributes", "Relationships", "QA_Flags"):
+        for name in ("Products", "Sources", "Facts", "Attributes", "Relationships", "QA_Flags"):
             rows = list(workbook[name].iter_rows(values_only=True))
             sheets[name] = [dict(zip(rows[0], row)) for row in rows[1:]]
         workbook.close()
         self.products, self.sources = sheets["Products"], sheets["Sources"]
+        # The rule behind every derived value, so a tool result never shows a derived value without it.
+        self.rules = {(fact["product_id"], fact["canonical_key"]): fact["derivation_rule"]
+                      for fact in sheets["Facts"] if fact["source_type"] == "derived"}
         self.columns = list(self.products[0])
         self.attributes = {row["canonical_key"]: row for row in sheets["Attributes"]}
         self.links, self.flags = sheets["Relationships"], sheets["QA_Flags"]
@@ -155,7 +160,12 @@ class CatalogAPI:
 
     def _source(self, index: int, column: str) -> dict:
         match = SOURCE_CELL.match(self.sources[index][column] or "")
-        return {"page": int(match["page"]), "source_type": match["type"]} if match else {}
+        if not match:
+            return {}
+        source = {"page": int(match["page"]), "source_type": match["type"]}
+        if match["type"] == "derived":  # a derived value always travels with its rule
+            source["rule"] = self.rules.get((self.products[index]["product_id"], self.column_key[column]), "")
+        return source
 
     def _file(self, index: int) -> str:
         return SOURCE_CELL.match(self.sources[index]["product_name"])["file"]
@@ -249,6 +259,10 @@ class CatalogAPI:
                  "manufacturer": row["manufacturer"], "source_file": self._file(index)}
         if row.get("lifecycle_status"):
             entry["lifecycle_status"] = "EOL (end of life)" if self._is_eol(row) else row["lifecycle_status"]
+        # Page and source type of the identity values above. A derived one carries its rule.
+        entry["identity_sources"] = {column: self._source(index, column)
+                                     for column in ("product_type", "manufacturer", "lifecycle_status")
+                                     if row.get(column) is not None}
         return entry
 
     def _eol_notice(self, index: int, question: str) -> dict:
@@ -261,9 +275,15 @@ class CatalogAPI:
                      "with the label 'spec-similar, not an official migration path'. Offer a follow-up from Sales."),
         }
         if self.mode == "customer":
-            notice["handoff_logged"] = self.request_followup(
-                question=question, requirements={"product": self.products[index]["product_name"]},
-                reason="replacement_wanted")
+            name = self.products[index]["product_name"]
+            if name in self._handoffs_logged:  # one line per product per server run
+                notice["handoff_logged"] = {"logged": True, "new_log_line": False, "reason": "replacement_wanted",
+                                            "suggested_owner": FOLLOWUP_OWNERS["replacement_wanted"],
+                                            "say": "This was already passed to Sales earlier in this session."}
+            else:
+                notice["handoff_logged"] = self.request_followup(
+                    question=question, requirements={"product": name}, reason="replacement_wanted")
+                self._handoffs_logged.add(name)
         return notice
 
     # ------------------------------------------------------------------ comparability of a ranking
@@ -277,23 +297,29 @@ class CatalogAPI:
             return {"basis": row[summary_column], "from": "the summary", **self._source(index, summary_column)}
         return None
 
-    def _ranking(self, indexes: list[int], sort_by: list[str]) -> dict:
+    def _ranking(self, indexes: list[int], sort_by: list[str], ascending: bool = False) -> dict:
         ranking = {"sort_by": sort_by if len(sort_by) > 1 else sort_by[0], "comparable": True, "caveats": []}
         keys = {self.column_key[column] for column in sort_by}
-        if len(keys) > 1:
+        if len(sort_by) > 1:  # several fields are never ranked, whatever their units
             units = sorted({f"{column} ({self.attributes[self.column_key[column]].get('unit') or 'no unit'})" for column in sort_by})
             ranking.update(comparable=False, reason=(
-                f"These fields are not on the same unit or mode: {', '.join(units)}. Values are shown side by side, "
-                "with no ranking. FP4 TFLOPS, TOPS and FP32 TFLOPS are different units; base and Super mode differ too."))
+                f"Several sort fields were given: {', '.join(units)}. Values are shown side by side, with no ranking. "
+                "Give one field to rank. FP4 TFLOPS, TOPS and FP32 TFLOPS are different units; base and Super mode "
+                "differ too."))
             return ranking
         column, key = sort_by[0], next(iter(keys))
+        ranking["sort_order"] = "lowest first" if ascending else "highest first"
         ranked = [i for i in indexes if self.products[i][column] is not None]
         claims = [f for f in self.flags if f["flag_type"] == "vendor_claim_check" and f["canonical_key"] == key
                   and f["product_id"] in {self.products[i]["product_id"] for i in ranked}]
         if claims:
+            # Decision 13: a figure with a headline-claim note on it is not ranked against other products.
+            eol_names = [row["product_name"] for row in self.products if self._is_eol(row)]
+            show_note = self.mode == "sales" or not any(name in claims[0]["message"] for name in eol_names)
             ranking.update(comparable=False, reason=(
-                f"{claims[0]['product_name']}: a headline claim in the datasheet summary uses this figure on a "
-                f"different unit. {claims[0]['message']}"))
+                f"{claims[0]['product_name']}: the datasheet's headline claim is noted on this figure, so by rule it is "
+                "not ranked against other products. Values are shown side by side, with no ranking."
+                + (f" The note: {claims[0]['message']}" if show_note else "")))
             return ranking
         if column in BASIS_COLUMNS:
             # A basis has two parts: precision and sparsity. Two figures are not comparable only when both
@@ -330,10 +356,35 @@ class CatalogAPI:
         not_ranked = [self.products[i]["product_name"] for i in indexes if self.products[i][column] is None]
         if not_ranked:
             ranking["not_ranked"] = {"products": not_ranked, "why": f"No '{column}' row in the spec table."}
-        descending = True
-        ranking["order"] = [self.products[i]["product_name"] for i in
-                            sorted(ranked, key=lambda i: self.products[i][column], reverse=descending)]
+        ranking["order"] = [self.products[i]["product_name"] for i in sorted(
+            ranked, key=lambda i: (self.products[i][column] if ascending else -self.products[i][column],
+                                   self.products[i]["product_name"]))]
         return ranking
+
+    def _clean_requirement(self, requirement: dict) -> dict:
+        """Check one filter before it runs. A loosely typed value gets a clear error, never a silent 'no match'."""
+        column, op, target = requirement.get("field", ""), requirement.get("op"), requirement.get("value")
+        self._check_field(column)
+        if op not in OPS:
+            raise CatalogError(f"Unknown operator {op!r}. Use one of {list(OPS)}.")
+        if op == "stated":
+            return {"field": column, "op": op, "value": None}
+        if target is None or target == "":
+            raise CatalogError(f"The operator '{op}' on '{column}' needs a value. Use 'stated' to ask only if it is printed.")
+        is_bool_field = self.attributes[self.column_key[column]]["type"] == "bool"
+        if op == "in":
+            if not isinstance(target, (list, tuple)):
+                raise CatalogError(f"The operator 'in' needs a list of values, for example [\"5G\", \"4G/LTE\"]. Got {target!r}.")
+        elif isinstance(target, (list, tuple, dict)):
+            raise CatalogError(f"The operator '{op}' needs one value, got {target!r}. Use 'in' for a list.")
+        if is_bool_field and isinstance(target, str) and target.strip().casefold() in ("true", "yes", "false", "no"):
+            target = target.strip().casefold() in ("true", "yes")  # "true" and "yes" mean the printed "Yes"
+        if isinstance(target, bool) and not is_bool_field:
+            printed = sorted({str(row[column]) for row in self.products if row[column] is not None})[:6]
+            raise CatalogError(
+                f"'{column}' is not a yes/no field. Its printed values include {printed}. Use op 'stated' to ask if "
+                "it is printed, or 'eq' / 'contains' with one of the values.")
+        return {"field": column, "op": op, "value": target}
 
     # ------------------------------------------------------------------ tools
 
@@ -357,24 +408,29 @@ class CatalogAPI:
 
     def search_products(self, requirements: list[dict] | None = None, product_type: str | None = None,
                         sort_by: str | list[str] | None = None, limit: int = 5,
-                        names: list[str] | None = None) -> dict:
-        requirements = requirements or []
+                        names: list[str] | None = None, sort_order: str = "desc") -> dict:
         sort_columns = [sort_by] if isinstance(sort_by, str) else list(sort_by or [])
-        for requirement in requirements:
-            self._check_field(requirement.get("field", ""))
-            if requirement.get("op") not in OPS:
-                raise CatalogError(f"Unknown operator {requirement.get('op')!r}. Use one of {list(OPS)}.")
+        requirements = [self._clean_requirement(requirement) for requirement in requirements or []]
+        if sort_order not in ("desc", "asc"):
+            raise CatalogError(f"sort_order must be 'desc' (highest first) or 'asc' (lowest first), got {sort_order!r}.")
+        limit = max(1, min(int(limit), MAX_LIMIT))
         for column in sort_columns:
             self._check_field(column)
+            values = [row[column] for row in self.products if row[column] is not None]
+            if any(isinstance(value, (str, bool)) for value in values):
+                raise CatalogError(f"sort_by needs a number field. '{column}' holds text. Use it in a requirement instead.")
         scope = [self._find(name) for name in names] if names else list(range(len(self.products)))
         if product_type:
+            types = sorted({row["product_type"] for row in self.products if row["product_type"]})
+            if not any(_same_text(product_type, known) for known in types):
+                raise CatalogError(f"Unknown product_type '{product_type}'. Use one of {types}, or leave it out.")
             scope = [i for i in scope if _same_text(self.products[i]["product_type"], product_type)]
 
         involved = [r["field"] for r in requirements] + sort_columns
         note_keys = {self.column_key[c] for c in involved}
         if note_keys & {"ai_perf", "ai_perf_super", "fp4"}:
             note_keys |= {"vendor_claim", "ai_perf_basis", "fp4"}
-        matches, partials, excluded, eol_hidden, needs_summary = [], [], [], 0, set()
+        matches, partials, excluded, hidden, needs_summary = [], [], [], set(), set()
 
         for i in scope:
             row = self.products[i]
@@ -404,7 +460,7 @@ class CatalogAPI:
                             and condition and rule["condition"].search(condition)):
                         entry["match_type"] = "conditional match"
                         entry["condition_note"] = rule["note"]
-            if AMBIENT_FIELDS & set(r["field"] for r in requirements) and row.get("op_temp_condition"):
+            if AMBIENT_FIELDS & set(involved) and row.get("op_temp_condition"):
                 conditions.append({**self._value(i, "op_temp_condition"),
                                    "note": "Always show this condition next to the operating temperature."})
             for column in sort_columns:
@@ -429,32 +485,54 @@ class CatalogAPI:
                 entry.setdefault("match_type", "match")
 
             if self._is_eol(row) and self.mode == "customer":
-                eol_hidden += bucket is not excluded  # count only products that would otherwise be shown
-                continue
-            if unknown:
+                if bucket is excluded:
+                    continue  # it fails the request anyway, so it is not counted
+                hidden.add(i)  # kept for now, only to see if it would have been among the rows shown
+            elif unknown:
                 needs_summary.add(i)
             bucket.append((i, entry))
 
-        ranking = None
-        if sort_columns:
-            ranking = self._ranking([i for i, _ in matches], sort_columns)
-            order = ranking.get("order", [])
-            matches.sort(key=lambda pair: order.index(pair[1]["product"]) if pair[1]["product"] in order else len(order))
-            first = sort_columns[0]
-            partials.sort(key=lambda pair: (len(pair[1]["not_in_spec_table"]),
-                                            -(self.products[pair[0]][first] or 0), pair[1]["product"]))
-        else:
-            partials.sort(key=lambda pair: (len(pair[1]["not_in_spec_table"]), pair[1]["product"]))
+        # ---- order: by the one sort field, highest first unless sort_order is "asc". No value goes last.
+        ascending = sort_order == "asc"
+
+        def by_value(index: int) -> tuple:
+            value = self.products[index][sort_columns[0]] if sort_columns else None
+            if value is None:
+                return (2, 0)
+            return (0, value if ascending else -value)
+
+        if len(sort_columns) == 1:
+            matches.sort(key=lambda pair: (by_value(pair[0]), pair[1]["product"]))
+        partials.sort(key=lambda pair: (len(pair[1]["not_in_spec_table"]), by_value(pair[0]), pair[1]["product"]))
         excluded.sort(key=lambda pair: (len(pair[1]["reasons"]), pair[1]["product"]))
 
-        shown_partials = partials[:MAX_PARTIALS]
+        # ---- end-of-life count (decision 24): only the hidden products that would have been in the rows shown.
+        eol_hidden = (sum(i in hidden for i, _ in matches[:limit])
+                      + sum(i in hidden for i, _ in partials[:MAX_PARTIALS]))
+        matches = [pair for pair in matches if pair[0] not in hidden]
+        partials = [pair for pair in partials if pair[0] not in hidden]
+        shown_matches, shown_partials = matches[:limit], partials[:MAX_PARTIALS]
+
+        # ---- the ranking block covers only the matches shown: its caveats, its basis list and its order.
+        ranking = None
+        if sort_columns:
+            ranking = self._ranking([i for i, _ in shown_matches], sort_columns, ascending)
+            ranking["covers"] = f"the {len(shown_matches)} matches shown, out of {len(matches)}"
+            if not ranking["comparable"]:
+                shown_matches.sort(key=lambda pair: pair[1]["product"])  # name order, so the order is not a rank
+                ranking["rows_order"] = "by product name, not ranked"
+
         result = {
             "mode": self.mode,
-            "matches": [entry for _, entry in matches[:limit]],
+            "matches": [entry for _, entry in shown_matches],
             "matches_total": len(matches),
             "partial_matches": [entry for _, entry in shown_partials],
             "partial_matches_more": max(len(partials) - MAX_PARTIALS, 0),
-            "excluded": [{"product": e["product"], "product_type": e["product_type"], "reasons": e["reasons"],
+            # Each excluded row keeps the failed checks: the value, its page and source type, and the Super
+            # mode value when there is one. A reason is never a value without a source.
+            "excluded": [{"product": e["product"], "product_type": e["product_type"],
+                          "source_file": e["source_file"], "reasons": e["reasons"],
+                          "failed_checks": [c for c in e["checks"] if c.get("result") == "fail"],
                           **({"lifecycle_status": e["lifecycle_status"]} if "lifecycle_status" in e else {})}
                          for _, e in excluded[:limit]],
             "excluded_more": max(len(excluded) - limit, 0),
@@ -463,7 +541,9 @@ class CatalogAPI:
             result["ranking"] = ranking
         if self.mode == "customer":
             plural = "product" if eol_hidden == 1 else "products"
-            result["end_of_life_not_shown"] = {"count": eol_hidden, "say": f"{eol_hidden} end-of-life {plural} not shown."}
+            result["end_of_life_not_shown"] = {
+                "count": eol_hidden, "say": f"{eol_hidden} end-of-life {plural} not shown.",
+                "counts": "end-of-life products that would have been among the rows shown"}
         shown = {i for i, _ in shown_partials} & needs_summary
         if shown:
             result["summaries"] = {self.products[i]["product_name"]: self._summary(i) for i in sorted(shown)}
@@ -514,8 +594,11 @@ class CatalogAPI:
         for column in fields or []:
             self._check_field(column)
         skip = {"product_id", "product_name", "summary_text", "manufacturer", "product_type"}
-        columns = fields or [c for c in self.columns if c not in skip
-                             and any(self.products[i][c] is not None for i in indexes)]
+        columns = list(fields) if fields else [c for c in self.columns if c not in skip
+                                               and any(self.products[i][c] is not None for i in indexes)]
+        if (AMBIENT_FIELDS & set(columns) and "op_temp_condition" not in columns
+                and any(self.products[i].get("op_temp_condition") for i in indexes)):
+            columns.append("op_temp_condition")  # the printed condition always travels with the temperature
         products = []
         for i in indexes:
             entry = self._identity(i)
@@ -536,11 +619,17 @@ class CatalogAPI:
                     values[name] = {"value": value, **self._source(i, column)}
             unit = self.attributes[self.column_key[column]].get("unit")
             stated = [v for v in raw if v is not None]
-            same = len(stated) == len(raw) and all(_test(v, "eq", stated[0]) for v in stated)
+            # A blank side is not a difference and not a "No": the field is "not compared".
+            same = (all(_test(v, "eq", stated[0]) for v in stated) if len(stated) == len(raw) else "not compared")
             rows.append({"field": column, **({"unit": unit} if unit else {}), "same": same, "values": values})
         result = {"mode": self.mode, "products": products,
-                  "same": [r["field"] for r in rows if r["same"]],
-                  "different": [r["field"] for r in rows if not r["same"]], "rows": rows}
+                  "same": [r["field"] for r in rows if r["same"] is True],
+                  "different": [r["field"] for r in rows if r["same"] is False],
+                  "not_compared": {
+                      "fields": [r["field"] for r in rows if r["same"] == "not compared"],
+                      "why": "At least one product has no row for this field in its spec table. That is not a "
+                             "difference and it never means 'No'."},
+                  "rows": rows}
         for column in BASIS_COLUMNS:
             if column in columns and sum(self.products[i][column] is not None for i in indexes) > 1:
                 ranking = self._ranking(indexes, [column])

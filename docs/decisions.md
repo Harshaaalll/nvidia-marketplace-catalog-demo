@@ -37,7 +37,7 @@ The original brief still wins over everything.
 21. Customer mode never offers an EOL product: not in matches, partial matches or recommendations.
 22. Customer mode answers `get_product` and `compare_products` by exact name for an EOL product, with the specs, a clear "End of life" label and a follow-up offer. It also logs a hand-off with the reason "replacement wanted".
 23. Sales mode shows EOL products in search results, labelled EOL.
-24. A customer-mode search adds one line, "N end-of-life products not shown", with no names. N counts only EOL products that would otherwise be a match or a partial match. A test checks that query 3 gives N = 1.
+24. A customer-mode search adds one line, "N end-of-life products not shown", with no names. N counts only the EOL products that would have been among the rows shown: the top `limit` matches, or the partial matches shown (top 3). An EOL product that fails the request, or that falls below the rows shown, is not counted. Tests: query 3 gives N = 1 (reComputer Industrial J2012 would be a shown match); query 4 with `limit=4` gives N = 1 (NRU-120S would be the third partial match shown), not 3. (Changed on 11 December 2026: before, N counted every EOL match or partial, shown or not.)
 25. The agent never names an official replacement or successor for an EOL product, because no datasheet states a migration path. It may list current products labelled "spec-similar, not an official migration path". A test checks that it never says "replacement for" or "successor".
 26. Customers see three QA flag types: `summary_vs_table_conflict`, `non_comparable_basis`, `vendor_claim_check`. The wording is neutral and cites the datasheet table, for example "the table lists X INT8 TOPS; the headline figure uses FP4". It never says a vendor claim is wrong.
 27. Sales-only QA flag types: `lifecycle_eol`, `variant_not_in_catalog`, `missing_core_spec`, `derived_value`, `unmapped_attribute`, `summary_only_fact`, `no_table_on_page`. `summary_only_fact` was added in Part I: it marks a value that only the summary states, or a summary figure that the pipeline could not check against a table row. `no_table_on_page` marks a PDF page with no spec table (0 in this catalog). `unresolved_reference` (decision 62) is Sales-only too.
@@ -97,7 +97,26 @@ The original brief still wins over everything.
 64. Tier `core` is cut from 44 keys to 22: the 20 table attributes that the demo queries filter, rank or recommend on, plus `product_name` and `product_type`. All other keys are `detail`. `list_attributes` returns the core fields by default and every field with `tier="all"`.
 65. The zip entries of the workbook carry the pinned date, like the workbook properties. Two builds give the same file bytes (a test checks this).
 
+### Checkpoint 3 fixes (11 December 2026)
+66. The `ranking` block covers only the matches shown: its caveats, its `basis` list and its `order`. Rows are chosen by the sort field, highest first. When the shown rows are not comparable, they are returned in name order and no `order` is given.
+67. `replacement_wanted` is logged once per product per server run. A second lookup of the same EOL product returns "already passed to Sales" and writes no line.
+68. Both servers expose the same tool names. The mode is read from `RF_MODE` at start and written into the server instructions and the first line of every tool description ("Mode: customer." or "Mode: sales."). A wrong `RF_MODE` stops the server at start with exit code 2.
+69. The agent imports `rf_catalog.basis` and `rf_catalog.summary_facts`. `agent/__init__.py` puts `<repo>/src` on the import path, so the config needs only the repo root on `PYTHONPATH`. Checked with a stdio run that uses exactly the Claude Desktop entries, from a working folder outside the repo, in both modes.
+70. Demo query 1 keeps the decided wording: "What's the power draw of the Jetson Orin Nano 8GB, and where is that in the datasheet?"
+71. Phase 3 rule: the five recorded answers in the Demo Pack are the real Claude Desktop transcripts that Harshal pastes. The expected answers in `docs/demo_plan.md` are a plan, not a record, and are never shown as answers.
+
+Fixes from the independent code review (11 December 2026). Only bugs that change an answer or break a hard rule:
+
+72. Every value in a tool result has its source. An excluded product carries `failed_checks`: the value that failed, its page and source type, and the Super mode value when there is one. The identity values (`product_type`, `manufacturer`, `lifecycle_status`) carry `identity_sources`.
+73. A derived value always travels with its rule (`rule`), in both modes. Customer mode does not see the `derived_value` flag, so the rule sits on the value itself.
+74. `compare_products` has three lists: `same`, `different` and `not_compared`. A field with a blank side is "not compared". It is never a difference and never a "No".
+75. The Operating Temp Condition is returned whenever an operating temperature is in play: as a filter, as a sort field, or as a compare field.
+76. `search_products` takes `sort_order`: "desc" (highest first, the default) or "asc" (lowest first). `sort_by` needs one number field. A text field is an error. Several fields are shown side by side and never ranked.
+77. A loosely typed filter is an error, never an empty result: `true` on a text field, a text where `in` needs a list, a missing value, an unknown `product_type`. On a yes/no field, "true" and "yes" mean the printed "Yes". `contains` ignores spaces ("EN 50155" finds "EN50155"). `limit` is kept between 1 and 50.
+78. Decision 13 stays: a figure with a headline-claim note on it is not ranked against other products. The reason no longer says "different unit" when both sides are FP4 TFLOPS. In customer mode the note is left out of the reason if it names an end-of-life product.
+
 ### Measured shortfalls to report in the README (no product-specific patterns will be added for these)
+- The agent has hand-written rules tuned on this catalog: `SUMMARY_NOT_ABOUT`, `RELATED_TABLE_FIELDS`, `CONDITIONAL_RULES` and the keyword list per field (`SUMMARY_TERMS`), all in `agent/catalog_api.py`. A new catalog needs new ones.
 - 73 of 134 summary clauses are not touched by any pattern.
 - Two summary-vs-table conflicts are missed: Seeed reComputer Industrial J2012 ("2x RJ45 (PoE opt)" in the summary against PoE Port Count 1 in the table) and IGX Thor Developer Kit Mini ("5GbE RJ45" in the summary).
 - One relationship cannot be resolved (decision 63). A pattern cannot tell that "it" is the Jetson T5000 named earlier in the sentence. This is a case where an LLM would help: it could propose the target, and a person would approve it.

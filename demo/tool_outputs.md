@@ -13,6 +13,18 @@ Call: `get_product("Jetson Orin Nano 8GB", fields=["power_min_w", "power_max_w",
  "product_type": "System-on-Module",
  "manufacturer": "NVIDIA",
  "source_file": "NVIDIA_Jetson_Orin_Nano_8GB_datasheet.pdf",
+ "identity_sources": {
+  "product_type": {
+   "page": 1,
+   "source_type": "derived",
+   "rule": "Copied from the Device Type row."
+  },
+  "manufacturer": {
+   "page": 1,
+   "source_type": "derived",
+   "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA Jetson', so the maker is NVIDIA."
+  }
+ },
  "values": [
   {
    "field": "power_min_w",
@@ -66,13 +78,37 @@ Call: `compare_products(["Jetson AGX Orin 64GB", "Jetson AGX Orin Industrial"])`
    "product": "Jetson AGX Orin 64GB",
    "product_type": "System-on-Module",
    "manufacturer": "NVIDIA",
-   "source_file": "NVIDIA_Jetson_AGX_Orin_64GB_datasheet.pdf"
+   "source_file": "NVIDIA_Jetson_AGX_Orin_64GB_datasheet.pdf",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "Copied from the Device Type row."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA Jetson', so the maker is NVIDIA."
+    }
+   }
   },
   {
    "product": "Jetson AGX Orin Industrial",
    "product_type": "System-on-Module",
    "manufacturer": "NVIDIA",
-   "source_file": "NVIDIA_Jetson_AGX_Orin_Industrial_datasheet.pdf"
+   "source_file": "NVIDIA_Jetson_AGX_Orin_Industrial_datasheet.pdf",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "Copied from the Device Type row."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA Jetson', so the maker is NVIDIA."
+    }
+   }
   }
  ],
  "same": [
@@ -96,9 +132,14 @@ Call: `compare_products(["Jetson AGX Orin 64GB", "Jetson AGX Orin Industrial"])`
   "power_max_w",
   "fp32_tflops",
   "module_ttp_max_c",
-  "ai_perf_basis_summary",
-  "cpu_type"
+  "ai_perf_basis_summary"
  ],
+ "not_compared": {
+  "fields": [
+   "cpu_type"
+  ],
+  "why": "At least one product has no row for this field in its spec table. That is not a difference and it never means 'No'."
+ },
  "rows": [
   {
    "field": "platform",
@@ -107,12 +148,14 @@ Call: `compare_products(["Jetson AGX Orin 64GB", "Jetson AGX Orin Industrial"])`
     "Jetson AGX Orin 64GB": {
      "value": "Jetson",
      "page": 1,
-     "source_type": "derived"
+     "source_type": "derived",
+     "rule": "The Compute Platforms row without the 'NVIDIA ' prefix."
     },
     "Jetson AGX Orin Industrial": {
      "value": "Jetson",
      "page": 1,
-     "source_type": "derived"
+     "source_type": "derived",
+     "rule": "The Compute Platforms row without the 'NVIDIA ' prefix."
     }
    }
   },
@@ -413,7 +456,7 @@ Call: `compare_products(["Jetson AGX Orin 64GB", "Jetson AGX Orin Industrial"])`
   },
   {
    "field": "cpu_type",
-   "same": false,
+   "same": "not compared",
    "values": {
     "Jetson AGX Orin 64GB": {
      "value": "12-core Cortex-A78AE",
@@ -484,6 +527,21 @@ Call: `search_products([cooling eq Fanless, op_temp_min_c lte -20, poe eq Yes, c
    "manufacturer": "Vecow",
    "source_file": "Vecow_EAC_2100_datasheet.pdf",
    "lifecycle_status": "Active",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Device Type row and has a Manufacturer row, so the product is a partner edge system."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "table"
+    },
+    "lifecycle_status": {
+     "page": 1,
+     "source_type": "table"
+    }
+   },
    "checks": [
     {
      "field": "cooling",
@@ -506,7 +564,7 @@ Call: `search_products([cooling eq Fanless, op_temp_min_c lte -20, poe eq Yes, c
      "value": "Yes",
      "page": 1,
      "source_type": "table",
-     "needed": "eq Yes",
+     "needed": "eq True",
      "result": "pass"
     },
     {
@@ -538,6 +596,21 @@ Call: `search_products([cooling eq Fanless, op_temp_min_c lte -20, poe eq Yes, c
    "manufacturer": "Aetina",
    "source_file": "Aetina_AIB_MN33_S1_datasheet.pdf",
    "lifecycle_status": "Active",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Device Type row and has a Manufacturer row, so the product is a partner edge system."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "table"
+    },
+    "lifecycle_status": {
+     "page": 1,
+     "source_type": "table"
+    }
+   },
    "checks": [
     {
      "field": "op_temp_min_c",
@@ -552,7 +625,7 @@ Call: `search_products([cooling eq Fanless, op_temp_min_c lte -20, poe eq Yes, c
      "value": "Yes",
      "page": 1,
      "source_type": "table",
-     "needed": "eq Yes",
+     "needed": "eq True",
      "result": "pass"
     },
     {
@@ -592,15 +665,27 @@ Call: `search_products([cooling eq Fanless, op_temp_min_c lte -20, poe eq Yes, c
   {
    "product": "Blox - MX1010-1",
    "product_type": "Edge System",
+   "source_file": "AI_Blox_Blox_MX1010_1_datasheet.pdf",
    "reasons": [
     "cellular is 4G/LTE (needed eq 5G)"
+   ],
+   "failed_checks": [
+    {
+     "field": "cellular",
+     "value": "4G/LTE",
+     "page": 1,
+     "source_type": "table",
+     "needed": "eq 5G",
+     "result": "fail"
+    }
    ]
   }
  ],
  "excluded_more": 0,
  "end_of_life_not_shown": {
   "count": 1,
-  "say": "1 end-of-life product not shown."
+  "say": "1 end-of-life product not shown.",
+  "counts": "end-of-life products that would have been among the rows shown"
  },
  "summaries": {
   "AIB-MN33-S1": {
@@ -625,6 +710,21 @@ Call: `same call, RF_MODE=sales`
    "manufacturer": "Vecow",
    "source_file": "Vecow_EAC_2100_datasheet.pdf",
    "lifecycle_status": "Active",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Device Type row and has a Manufacturer row, so the product is a partner edge system."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "table"
+    },
+    "lifecycle_status": {
+     "page": 1,
+     "source_type": "table"
+    }
+   },
    "checks": [
     {
      "field": "cooling",
@@ -647,7 +747,7 @@ Call: `same call, RF_MODE=sales`
      "value": "Yes",
      "page": 1,
      "source_type": "table",
-     "needed": "eq Yes",
+     "needed": "eq True",
      "result": "pass"
     },
     {
@@ -683,6 +783,21 @@ Call: `same call, RF_MODE=sales`
    "manufacturer": "Seeed Studio",
    "source_file": "Seeed_Studio_reComputer_Industrial_J2012_datasheet.pdf",
    "lifecycle_status": "EOL (end of life)",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Device Type row and has a Manufacturer row, so the product is a partner edge system."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "table"
+    },
+    "lifecycle_status": {
+     "page": 2,
+     "source_type": "table"
+    }
+   },
    "match_type": "conditional match",
    "condition_note": "Fanless, requires airflow (datasheet)",
    "checks": [
@@ -707,7 +822,7 @@ Call: `same call, RF_MODE=sales`
      "value": "Yes",
      "page": 1,
      "source_type": "table",
-     "needed": "eq Yes",
+     "needed": "eq True",
      "result": "pass"
     },
     {
@@ -745,6 +860,21 @@ Call: `same call, RF_MODE=sales`
    "manufacturer": "Aetina",
    "source_file": "Aetina_AIB_MN33_S1_datasheet.pdf",
    "lifecycle_status": "Active",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Device Type row and has a Manufacturer row, so the product is a partner edge system."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "table"
+    },
+    "lifecycle_status": {
+     "page": 1,
+     "source_type": "table"
+    }
+   },
    "checks": [
     {
      "field": "op_temp_min_c",
@@ -759,7 +889,7 @@ Call: `same call, RF_MODE=sales`
      "value": "Yes",
      "page": 1,
      "source_type": "table",
-     "needed": "eq Yes",
+     "needed": "eq True",
      "result": "pass"
     },
     {
@@ -806,16 +936,46 @@ Call: `same call, RF_MODE=sales`
   {
    "product": "Blox - MX1010-1",
    "product_type": "Edge System",
+   "source_file": "AI_Blox_Blox_MX1010_1_datasheet.pdf",
    "reasons": [
     "cellular is 4G/LTE (needed eq 5G)"
+   ],
+   "failed_checks": [
+    {
+     "field": "cellular",
+     "value": "4G/LTE",
+     "page": 1,
+     "source_type": "table",
+     "needed": "eq 5G",
+     "result": "fail"
+    }
    ]
   },
   {
    "product": "NRU-120S",
    "product_type": "Edge System",
+   "source_file": "Neousys_NRU_120S_datasheet.pdf",
    "reasons": [
     "cooling is Fan/Fanless (needed eq Fanless)",
     "cellular is 4G/LTE (needed eq 5G)"
+   ],
+   "failed_checks": [
+    {
+     "field": "cooling",
+     "value": "Fan/Fanless",
+     "page": 1,
+     "source_type": "table",
+     "needed": "eq Fanless",
+     "result": "fail"
+    },
+    {
+     "field": "cellular",
+     "value": "4G/LTE",
+     "page": 2,
+     "source_type": "table",
+     "needed": "eq 5G",
+     "result": "fail"
+    }
    ],
    "lifecycle_status": "EOL (end of life)"
   }
@@ -843,6 +1003,18 @@ Call: `search_products([power_max_w lte 75], sort_by="ai_perf_tops", limit=4)`
    "product_type": "System-on-Module",
    "manufacturer": "NVIDIA",
    "source_file": "NVIDIA_Jetson_T4000_datasheet.pdf",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "Copied from the Device Type row."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA Jetson', so the maker is NVIDIA."
+    }
+   },
    "checks": [
     {
      "field": "power_max_w",
@@ -874,6 +1046,18 @@ Call: `search_products([power_max_w lte 75], sort_by="ai_perf_tops", limit=4)`
    "product_type": "System-on-Module",
    "manufacturer": "NVIDIA",
    "source_file": "NVIDIA_Jetson_AGX_Orin_64GB_datasheet.pdf",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "Copied from the Device Type row."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA Jetson', so the maker is NVIDIA."
+    }
+   },
    "checks": [
     {
      "field": "power_max_w",
@@ -898,6 +1082,18 @@ Call: `search_products([power_max_w lte 75], sort_by="ai_perf_tops", limit=4)`
    "product_type": "System-on-Module",
    "manufacturer": "NVIDIA",
    "source_file": "NVIDIA_Jetson_AGX_Orin_Industrial_datasheet.pdf",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "Copied from the Device Type row."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA Jetson', so the maker is NVIDIA."
+    }
+   },
    "checks": [
     {
      "field": "power_max_w",
@@ -922,6 +1118,18 @@ Call: `search_products([power_max_w lte 75], sort_by="ai_perf_tops", limit=4)`
    "product_type": "System-on-Module",
    "manufacturer": "NVIDIA",
    "source_file": "NVIDIA_Jetson_AGX_Orin_32GB_datasheet.pdf",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "Copied from the Device Type row."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA Jetson', so the maker is NVIDIA."
+    }
+   },
    "checks": [
     {
      "field": "power_max_w",
@@ -956,6 +1164,18 @@ Call: `search_products([power_max_w lte 75], sort_by="ai_perf_tops", limit=4)`
    "product_type": "Board Kit",
    "manufacturer": "NVIDIA",
    "source_file": "NVIDIA_IGX_Orin_700_datasheet.pdf",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "Copied from the Device Type row."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA IGX', so the maker is NVIDIA."
+    }
+   },
    "checks": [
     {
      "field": "ai_perf_tops",
@@ -991,6 +1211,21 @@ Call: `search_products([power_max_w lte 75], sort_by="ai_perf_tops", limit=4)`
    "manufacturer": "Aetina",
    "source_file": "Aetina_AIB_MN33_S1_datasheet.pdf",
    "lifecycle_status": "Active",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Device Type row and has a Manufacturer row, so the product is a partner edge system."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "table"
+    },
+    "lifecycle_status": {
+     "page": 1,
+     "source_type": "table"
+    }
+   },
    "checks": [
     {
      "field": "ai_perf_tops",
@@ -1033,6 +1268,21 @@ Call: `search_products([power_max_w lte 75], sort_by="ai_perf_tops", limit=4)`
    "manufacturer": "Vecow",
    "source_file": "Vecow_EAC_2100_datasheet.pdf",
    "lifecycle_status": "Active",
+   "identity_sources": {
+    "product_type": {
+     "page": 1,
+     "source_type": "derived",
+     "rule": "The table has no Device Type row and has a Manufacturer row, so the product is a partner edge system."
+    },
+    "manufacturer": {
+     "page": 1,
+     "source_type": "table"
+    },
+    "lifecycle_status": {
+     "page": 1,
+     "source_type": "table"
+    }
+   },
    "checks": [
     {
      "field": "ai_perf_tops",
@@ -1061,22 +1311,55 @@ Call: `search_products([power_max_w lte 75], sort_by="ai_perf_tops", limit=4)`
   {
    "product": "IGX T5000",
    "product_type": "System-on-Module",
+   "source_file": "NVIDIA_IGX_T5000_datasheet.pdf",
    "reasons": [
     "power_max_w is 130 (needed lte 75)"
+   ],
+   "failed_checks": [
+    {
+     "field": "power_max_w",
+     "value": 130,
+     "page": 1,
+     "source_type": "table",
+     "needed": "lte 75",
+     "result": "fail"
+    }
    ]
   },
   {
    "product": "IGX Thor Developer Kit Mini",
    "product_type": "Developer Kit",
+   "source_file": "NVIDIA_IGX_Thor_Developer_Kit_Mini_datasheet.pdf",
    "reasons": [
     "power_max_w is 130 (needed lte 75)"
+   ],
+   "failed_checks": [
+    {
+     "field": "power_max_w",
+     "value": 130,
+     "page": 1,
+     "source_type": "table",
+     "needed": "lte 75",
+     "result": "fail"
+    }
    ]
   },
   {
    "product": "Jetson AGX Thor T5000",
    "product_type": "System-on-Module",
+   "source_file": "NVIDIA_Jetson_AGX_Thor_T5000_datasheet.pdf",
    "reasons": [
     "power_max_w is 130 (needed lte 75)"
+   ],
+   "failed_checks": [
+    {
+     "field": "power_max_w",
+     "value": 130,
+     "page": 1,
+     "source_type": "table",
+     "needed": "lte 75",
+     "result": "fail"
+    }
    ]
   }
  ],
@@ -1085,18 +1368,14 @@ Call: `search_products([power_max_w lte 75], sort_by="ai_perf_tops", limit=4)`
   "sort_by": "ai_perf_tops",
   "comparable": true,
   "caveats": [
-   "What each datasheet states for this figure: Jetson AGX Orin 32GB: INT8, sparse (from the table, p.1); Jetson AGX Orin 64GB: INT8, sparse (from the summary, p.1); Jetson AGX Orin Industrial: INT8, sparsity not stated (from the summary, p.1); Jetson AGX Xavier 32GB: INT8, sparsity not stated (from the summary, p.1); Jetson Orin Nano 8GB: basis not stated; Jetson Orin Nano Super Developer Kit: basis not stated; Jetson Orin NX 16GB: basis not stated; Jetson T4000: basis not stated; Jetson Xavier NX 16GB: INT8, sparsity not stated (from the summary, p.1). Some sides do not state a part of the basis. No stated part differs, so the figures are ranked as printed."
+   "What each datasheet states for this figure: Jetson T4000: basis not stated; Jetson AGX Orin 64GB: INT8, sparse (from the summary, p.1); Jetson AGX Orin Industrial: INT8, sparsity not stated (from the summary, p.1); Jetson AGX Orin 32GB: INT8, sparse (from the table, p.1). Some sides do not state a part of the basis. No stated part differs, so the figures are ranked as printed."
   ],
+  "sort_order": "highest first",
   "basis": [
    {
-    "product": "Jetson AGX Orin 32GB",
-    "precision": "INT8",
-    "sparsity": "sparse",
-    "printed": "INT8 TOPS (sparse, Base)",
-    "stated_in": "the table",
-    "source_file": "NVIDIA_Jetson_AGX_Orin_32GB_datasheet.pdf",
-    "page": 1,
-    "source_type": "table"
+    "product": "Jetson T4000",
+    "precision": "not stated",
+    "sparsity": "not stated"
    },
    {
     "product": "Jetson AGX Orin 64GB",
@@ -1119,67 +1398,28 @@ Call: `search_products([power_max_w lte 75], sort_by="ai_perf_tops", limit=4)`
     "source_type": "summary"
    },
    {
-    "product": "Jetson AGX Xavier 32GB",
+    "product": "Jetson AGX Orin 32GB",
     "precision": "INT8",
-    "sparsity": "not stated",
-    "printed": "INT8 TOPS",
-    "stated_in": "the summary",
-    "source_file": "NVIDIA_Jetson_AGX_Xavier_32GB_datasheet.pdf",
+    "sparsity": "sparse",
+    "printed": "INT8 TOPS (sparse, Base)",
+    "stated_in": "the table",
+    "source_file": "NVIDIA_Jetson_AGX_Orin_32GB_datasheet.pdf",
     "page": 1,
-    "source_type": "summary"
-   },
-   {
-    "product": "Jetson Orin Nano 8GB",
-    "precision": "not stated",
-    "sparsity": "not stated"
-   },
-   {
-    "product": "Jetson Orin Nano Super Developer Kit",
-    "precision": "not stated",
-    "sparsity": "not stated"
-   },
-   {
-    "product": "Jetson Orin NX 16GB",
-    "precision": "not stated",
-    "sparsity": "not stated"
-   },
-   {
-    "product": "Jetson T4000",
-    "precision": "not stated",
-    "sparsity": "not stated"
-   },
-   {
-    "product": "Jetson Xavier NX 16GB",
-    "precision": "INT8",
-    "sparsity": "not stated",
-    "printed": "INT8 TOPS",
-    "stated_in": "the summary",
-    "source_file": "NVIDIA_Jetson_Xavier_NX_16GB_datasheet.pdf",
-    "page": 1,
-    "source_type": "summary"
+    "source_type": "table"
    }
   ],
-  "not_ranked": {
-   "products": [
-    "Jetson Nano"
-   ],
-   "why": "No 'ai_perf_tops' row in the spec table."
-  },
   "order": [
    "Jetson T4000",
    "Jetson AGX Orin 64GB",
    "Jetson AGX Orin Industrial",
-   "Jetson AGX Orin 32GB",
-   "Jetson Orin NX 16GB",
-   "Jetson Orin Nano 8GB",
-   "Jetson Orin Nano Super Developer Kit",
-   "Jetson AGX Xavier 32GB",
-   "Jetson Xavier NX 16GB"
-  ]
+   "Jetson AGX Orin 32GB"
+  ],
+  "covers": "the 4 matches shown, out of 10"
  },
  "end_of_life_not_shown": {
-  "count": 3,
-  "say": "3 end-of-life products not shown."
+  "count": 1,
+  "say": "1 end-of-life product not shown.",
+  "counts": "end-of-life products that would have been among the rows shown"
  },
  "summaries": {
   "AIB-MN33-S1": {
@@ -1209,6 +1449,18 @@ Call: `get_product("Jetson AGX Orin 64GB", fields=["price_usd_list"])`
  "product_type": "System-on-Module",
  "manufacturer": "NVIDIA",
  "source_file": "NVIDIA_Jetson_AGX_Orin_64GB_datasheet.pdf",
+ "identity_sources": {
+  "product_type": {
+   "page": 1,
+   "source_type": "derived",
+   "rule": "Copied from the Device Type row."
+  },
+  "manufacturer": {
+   "page": 1,
+   "source_type": "derived",
+   "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA Jetson', so the maker is NVIDIA."
+  }
+ },
  "values": [],
  "not_in_spec_table": [
   {
@@ -1251,6 +1503,22 @@ Call: `get_product("Jetson TX2")`
  "manufacturer": "NVIDIA",
  "source_file": "NVIDIA_Jetson_TX2_datasheet.pdf",
  "lifecycle_status": "EOL (end of life)",
+ "identity_sources": {
+  "product_type": {
+   "page": 1,
+   "source_type": "derived",
+   "rule": "Copied from the Device Type row."
+  },
+  "manufacturer": {
+   "page": 1,
+   "source_type": "derived",
+   "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA Jetson', so the maker is NVIDIA."
+  },
+  "lifecycle_status": {
+   "page": 1,
+   "source_type": "table"
+  }
+ },
  "end_of_life": {
   "lifecycle_label": "End of life",
   "page": 1,
@@ -1268,19 +1536,22 @@ Call: `get_product("Jetson TX2")`
    "field": "product_type",
    "value": "System-on-Module",
    "page": 1,
-   "source_type": "derived"
+   "source_type": "derived",
+   "rule": "Copied from the Device Type row."
   },
   {
    "field": "manufacturer",
    "value": "NVIDIA",
    "page": 1,
-   "source_type": "derived"
+   "source_type": "derived",
+   "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA Jetson', so the maker is NVIDIA."
   },
   {
    "field": "platform",
    "value": "Jetson",
    "page": 1,
-   "source_type": "derived"
+   "source_type": "derived",
+   "rule": "The Compute Platforms row without the 'NVIDIA ' prefix."
   },
   {
    "field": "module_family",
@@ -1433,6 +1704,21 @@ Call: `get_product("EAC-2100", fields=["wifi_bluetooth"])`
  "manufacturer": "Vecow",
  "source_file": "Vecow_EAC_2100_datasheet.pdf",
  "lifecycle_status": "Active",
+ "identity_sources": {
+  "product_type": {
+   "page": 1,
+   "source_type": "derived",
+   "rule": "The table has no Device Type row and has a Manufacturer row, so the product is a partner edge system."
+  },
+  "manufacturer": {
+   "page": 1,
+   "source_type": "table"
+  },
+  "lifecycle_status": {
+   "page": 1,
+   "source_type": "table"
+  }
+ },
  "values": [],
  "not_in_spec_table": [
   {
@@ -1461,6 +1747,18 @@ Call: `get_product("IGX Thor Developer Kit Mini", fields=["wifi_bluetooth"])`
  "product_type": "Developer Kit",
  "manufacturer": "NVIDIA",
  "source_file": "NVIDIA_IGX_Thor_Developer_Kit_Mini_datasheet.pdf",
+ "identity_sources": {
+  "product_type": {
+   "page": 1,
+   "source_type": "derived",
+   "rule": "Copied from the Device Type row."
+  },
+  "manufacturer": {
+   "page": 1,
+   "source_type": "derived",
+   "rule": "The table has no Manufacturer row. The Compute Platforms row reads 'NVIDIA IGX', so the maker is NVIDIA."
+  }
+ },
  "values": [],
  "not_in_spec_table": [
   {
@@ -1488,6 +1786,6 @@ Call: `get_product("IGX Thor Developer Kit Mini", fields=["wifi_bluetooth"])`
 ## Follow-up log after these runs (`followups.jsonl`)
 
 ```json
-{"timestamp": "2026-12-10T20:44:55+00:00", "mode": "customer", "question": "Price and lead time for 1,000 Jetson AGX Orin 64GB modules", "requirements": {"product": "Jetson AGX Orin 64GB", "quantity": 1000}, "reason": "pricing_availability", "suggested_owner": "Sales", "contact": null}
-{"timestamp": "2026-12-10T20:44:55+00:00", "mode": "customer", "question": "Customer asked about Jetson TX2 (EOL).", "requirements": {"product": "Jetson TX2"}, "reason": "replacement_wanted", "suggested_owner": "Sales", "contact": null}
+{"timestamp": "2026-12-11T07:33:29+00:00", "mode": "customer", "question": "Price and lead time for 1,000 Jetson AGX Orin 64GB modules", "requirements": {"product": "Jetson AGX Orin 64GB", "quantity": 1000}, "reason": "pricing_availability", "suggested_owner": "Sales", "contact": null}
+{"timestamp": "2026-12-11T07:33:29+00:00", "mode": "customer", "question": "Customer asked about Jetson TX2 (EOL).", "requirements": {"product": "Jetson TX2"}, "reason": "replacement_wanted", "suggested_owner": "Sales", "contact": null}
 ```
