@@ -31,3 +31,4 @@ logs/*.jsonl
 
 # Excel lock files
 ~$*.xlsx
+*.zip
