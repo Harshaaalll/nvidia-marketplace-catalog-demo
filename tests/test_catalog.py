@@ -9,7 +9,7 @@ SOURCE_CELL = re.compile(r"^.+\.pdf, p\.\d+ \((table|summary|derived)\)$")
 CUSTOMER_FLAGS = {"summary_vs_table_conflict", "non_comparable_basis", "vendor_claim_check"}
 SALES_FLAGS = {
     "lifecycle_eol", "variant_not_in_catalog", "missing_core_spec", "derived_value",
-    "unmapped_attribute", "summary_only_fact", "no_table_on_page",
+    "unmapped_attribute", "summary_only_fact", "no_table_on_page", "unresolved_reference",
 }
 NVIDIA_COUNT, PARTNER_COUNT = 15, 5
 
@@ -220,6 +220,22 @@ def test_relationships(catalog):
     assert [(r["target_product_id"], r["source_type"]) for r in kit] == [("igx-t5000", "summary")]
     for relation in catalog.relationships:
         assert relation["source_file"].endswith(".pdf") and relation["page"] >= 1
+        assert relation["target_in_catalog"] in {"yes", "family", "no", "unresolved"}
+
+
+def test_a_pronoun_target_is_kept_unresolved_and_flagged(catalog):
+    # IGX T5000: "... a separate SKU from Jetson T5000 (P/N ...) but form-factor and pin-compatible with it."
+    rows = [r for r in catalog.relationships
+            if r["from_product_name"] == "IGX T5000" and r["relation"] == "pin_compatible_with"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["target_in_catalog"] == "unresolved"
+    assert row["target_product_id"] == "" and row["target_family"] == ""  # nothing is resolved by hand
+    assert "Jetson T5000" in row["target_printed"] and row["target_printed"].endswith("pin-compatible with it")
+    assert not any(r["target_printed"] == "it" for r in catalog.relationships)
+    flagged = flags(catalog, "unresolved_reference")
+    assert [(f["product_name"], f["audience"]) for f in flagged] == [("IGX T5000", "sales")]
+    assert catalog.stats["summary_patterns"]["pin_compatible"]["missed"] == 1
 
 
 # ---------- QA flags ----------
@@ -258,6 +274,56 @@ def test_basis_flags(catalog):
     assert {"Jetson AGX Orin 32GB", "NRU-120S", "IGX T5000", "IGX Thor Developer Kit Mini"} <= flagged
 
 
+def test_a_basis_is_compared_by_its_parts_never_as_text():
+    from rf_catalog.basis import basis_conflict, describe_basis, parse_basis
+
+    table = parse_basis("INT8 TOPS (sparse, Base)")
+    assert table == {"precision": "INT8", "sparsity": "sparse"}
+    assert basis_conflict(table, parse_basis("INT8 TOPS (sparse)")) is None  # same basis, different words
+    assert basis_conflict(table, parse_basis("INT8 TOPS (dense)")) == "sparsity"
+    assert basis_conflict(table, parse_basis("INT8 TOPS")) is None  # one side does not state sparsity
+    assert basis_conflict(table, parse_basis(None)) is None  # one side states nothing
+    assert basis_conflict(table, parse_basis("FP4 TFLOPS (sparse)")) == "precision"
+    assert describe_basis(parse_basis("INT8 TOPS")) == "INT8, sparsity not stated"
+    assert describe_basis(parse_basis("")) == "basis not stated"
+
+
+def test_every_product_without_a_lifecycle_row_is_flagged(catalog):
+    without_row = {p["product_name"] for p in catalog.products if p["lifecycle_status"] is None}
+    flagged = [f for f in flags(catalog, "missing_core_spec") if f["canonical_key"] == "lifecycle_status"]
+    assert len(without_row) == 15
+    assert sorted(f["product_name"] for f in flagged) == sorted(without_row)
+    assert all("treated as available" in f["message"] and f["audience"] == "sales" for f in flagged)
+
+
+def test_summary_values_carry_the_clause_they_came_from(catalog):
+    aetina = facts_for(catalog, "AIB-MN33-S1", "summary_claim_w")
+    assert [f.value_raw for f in aetina] == ["30W"]
+    assert "PoE" in aetina[0].context  # a PoE budget, not the product's power draw
+    igx = facts_for(catalog, "IGX Orin 700", "summary_claim_w")
+    assert "without dGPU" in igx[0].context
+    for fact in catalog.facts:
+        if fact.source_type != "summary" or fact.canonical_key == "summary_text":
+            assert fact.context == ""
+            continue
+        assert fact.context, f"{fact.product_name} {fact.canonical_key} has no context"
+        summary = facts_for(catalog, fact.product_name, "summary_text")[0].value_raw
+        assert fact.context in summary  # the context is copied from the summary, word for word
+    assert not any(c.startswith(("summary_claim_", "summary_kw_")) for c in catalog.product_columns)
+
+
+def test_readme_sheet_says_what_a_blank_cell_means(workbook_path):
+    lines = " ".join(str(row[0]) for row in load_workbook(workbook_path)["README"].iter_rows(values_only=True))
+    assert "A blank cell means the spec table has no row" in lines
+    assert "does not state the value" not in lines
+
+
+def test_core_tier_is_short(catalog):
+    core = [a["canonical_key"] for a in catalog.attributes if a["tier"] == "core"]
+    assert 15 <= len(core) <= 25, core
+    assert {"cooling", "op_temp_min", "poe", "cellular", "power", "ai_perf", "wifi_bluetooth", "lifecycle_status"} <= set(core)
+
+
 # ---------- determinism and exports ----------
 
 def _all_cells(path) -> dict:
@@ -281,6 +347,8 @@ def test_two_builds_give_the_same_cells_in_every_sheet(pdf_dir, tmp_path):
     props_first, props_second = load_workbook(first).properties, load_workbook(second).properties
     assert props_first.created == props_second.created
     assert props_first.modified == props_second.modified
+    # The zip entries carry a pinned date too, so the two files are the same byte for byte.
+    assert first.read_bytes() == second.read_bytes()
 
 
 def test_csv_exports(catalog, tmp_path):

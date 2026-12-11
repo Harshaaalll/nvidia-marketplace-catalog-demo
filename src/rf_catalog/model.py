@@ -8,6 +8,7 @@ Number = int | float
 FACT_COLUMNS = [
     "product_id", "product_name", "group", "attribute_printed", "canonical_key", "mode", "value_raw",
     "value_num", "value_min", "value_max", "unit", "source_file", "page", "source_type", "derivation_rule",
+    "context",
 ]
 
 
@@ -50,6 +51,7 @@ class Fact:
     page: int
     source_type: str  # table | summary | derived
     derivation_rule: str = ""
+    context: str = ""  # summary values only: the clause the value was read from
 
     @property
     def source_label(self) -> str:

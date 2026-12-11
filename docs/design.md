@@ -7,12 +7,17 @@ The pipeline builds one in-memory list of **facts**. Every sheet is written from
 A fact is one value from one place in one datasheet:
 
 `product_id, group, attribute_printed, canonical_key, mode, value_raw, value_num, value_min, value_max, unit,
-source_file, page, source_type, derivation_rule`
+source_file, page, source_type, derivation_rule, context`
 
 - `source_type` is `table`, `summary` or `derived`. A derived fact always has a `derivation_rule`.
+- `context` is filled for a value read from the summary: the clause it came from. A `summary_claim_*` value
+  means only what its clause says ("30W" in a PoE clause is a PoE budget). The agent never filters, sorts or
+  compares on these keys [60].
 - `mode` is `base`, `super` or blank. Base and Super values are separate facts with separate keys.
 - `value_raw` is the text as printed. It is never changed. Answers quote it.
-- A value that is not in a datasheet has no fact. Its cell is blank and reads "not stated". Never "No".
+- A value with no row in the spec table has a blank cell. Blank means "no row in the spec table", never "No".
+  The summary may still state it, so the agent returns the summary text with every such answer. It says
+  "not stated" only when the summary does not mention it either [53].
 - Order is fixed: products sorted by `product_id`, facts by page then row. The run is deterministic.
 
 ## 2. Workbook sheets (in this order)
@@ -23,7 +28,7 @@ source_file, page, source_type, derivation_rule`
 | Sources | product (20) | Same shape as Products. Each cell reads `<file>, p.<n> (table\|summary\|derived)`. |
 | Facts | value | The fact fields in section 1. This is the only truth [6]. |
 | Attributes | canonical key | `canonical_key`, `printed_names`, `unit`, `type`, `group`, `mode`, `tier` (core \| detail), `why_it_matters`, `products_with_value`, `applies_to`, `comparability_note`. |
-| Relationships | link | `from_product_id`, `relation` (`built_on`, `built_on_family`, `same_family_as`, `pin_compatible_with`, `carrier_for`), `target_printed`, `target_product_id`, `target_family`, `target_in_catalog` (yes \| family \| no), source fields, `derivation_rule` [19, 20]. |
+| Relationships | link | `from_product_id`, `relation` (`built_on`, `built_on_family`, `same_family_as`, `pin_compatible_with`, `carrier_for`), `target_printed`, `target_product_id`, `target_family`, `target_in_catalog` (yes \| family \| no \| unresolved), source fields, `derivation_rule` [19, 20]. |
 | QA_Flags | flag | `flag_type`, `product_id`, `canonical_key`, `message` (neutral, cites the table), `audience` (customer \| sales), source fields [26, 27]. |
 
 Also written: `catalog/products.csv`, `catalog/facts.csv`, and the backup Project CSV.
@@ -80,14 +85,15 @@ not on the TOPS row [13].
     Here `%APPDATA%\Claude\` does not exist.
   - Windows installer from the website: `%APPDATA%\Claude\claude_desktop_config.json`.
   - Safest way to find it: Claude Desktop > Settings > Developer > Edit Config.
-  - MCP server logs: not under `%APPDATA%\Claude\logs\` on the Store install. Their location is not confirmed
-    yet (no `logs` folder existed next to the config after a clean ping run). Find it when a server first fails.
+  - Server status and logs: Claude Desktop > Settings > Desktop app > Extensions. Each server shows "Running"
+    there, and its logs open from the "View logs" button on that screen.
   - Edit the file only when Claude Desktop is fully quit. Back it up first [51].
 
 ## 8. Test plan
 - `test_extraction.py`: the 44 golden values in `docs/datasheet_notes.md`, value and page.
 - `test_catalog.py`: 20 products, unique ids, Products and Sources match cell for cell, ranges and numbers
-  parsed, the three EOL products, summary facts, every derived value has a rule, two builds give the same file content.
+  parsed, the three EOL products, summary facts, every derived value has a rule, two builds give the same cells in every sheet and the same file bytes
+  (workbook dates and zip entry dates are pinned).
 - `test_no_llm.py`: no AI library import or AI API call under `src/rf_catalog/`.
 - `test_agent_tools.py`: the five demo queries, the two pocket queries, the mode rules, the comparability
   cases, the EOL count line, one JSON line per hand-off.

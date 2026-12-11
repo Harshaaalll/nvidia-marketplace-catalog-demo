@@ -1,4 +1,7 @@
-"""Golden values: 44 hand-verified values, each with its file and page (docs/datasheet_notes.md, section 6)."""
+"""Golden values: 44 reference values from the datasheet notes; N checked by hand.
+
+Each value has its file and page (docs/datasheet_notes.md, section 6). N is filled in at Checkpoint 3.
+"""
 import csv
 from pathlib import Path
 

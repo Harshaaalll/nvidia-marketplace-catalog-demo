@@ -1,0 +1,2 @@
+{"timestamp": "2026-12-11T10:15:02+00:00", "mode": "customer", "question": "Price and lead time for 1,000 Jetson AGX Orin 64GB modules", "requirements": {"product": "Jetson AGX Orin 64GB", "quantity": 1000}, "reason": "pricing_availability", "suggested_owner": "Sales", "contact": null}
+{"timestamp": "2026-12-11T10:21:40+00:00", "mode": "customer", "question": "Customer asked about Jetson TX2 (EOL).", "requirements": {"product": "Jetson TX2"}, "reason": "replacement_wanted", "suggested_owner": "Sales", "contact": null}

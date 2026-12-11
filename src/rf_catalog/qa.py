@@ -5,6 +5,7 @@ table. Everything else is for Sales and the data team.
 """
 from __future__ import annotations
 
+from .basis import basis_conflict, parse_basis
 from .classify import EDGE_SYSTEM
 from .model import Fact
 from .relationships import MODULE_TYPE, Resolver, same_family_modules
@@ -26,7 +27,6 @@ def build_flags(products: list[dict], config: dict, resolver: Resolver) -> list[
     flags: list[dict] = []
     printed_name = {spec["key"]: printed for printed, spec in config["attributes"].items()}
     stated_bases = {p["product_name"]: p["by_key"]["ai_perf_basis"] for p in products if "ai_perf_basis" in p["by_key"]}
-    distinct_bases = {fact.value_raw for fact in stated_bases.values()}
 
     for product in products:
         by_key, doc = product["by_key"], product["doc"]
@@ -45,6 +45,11 @@ def build_flags(products: list[dict], config: dict, resolver: Resolver) -> list[
             flags.append(_flag("lifecycle_eol", product, "lifecycle_status",
                                f"The table lists Lifecycle Status: EOL (p.{lifecycle.page}).", lifecycle))
 
+        if lifecycle is None:  # every product, whatever its type
+            flags.append(_flag("missing_core_spec", product, "lifecycle_status",
+                               "The datasheet table has no 'Lifecycle Status' row. The product is treated as available. "
+                               "Confirm its status before quoting."))
+
         for key in config["core_specs_by_type"].get(product["product_type"], []):
             if key not in by_key:
                 flags.append(_flag("missing_core_spec", product, key,
@@ -58,14 +63,18 @@ def build_flags(products: list[dict], config: dict, resolver: Resolver) -> list[
                                    f"'{fact.value_raw}' is derived, not printed. Rule: {fact.derivation_rule}", fact))
 
         # ---- comparability of AI performance
+        # A basis is compared by its parts (precision, sparsity), never as text. A part counts only when both
+        # products state it.
         basis = by_key.get("ai_perf_basis")
-        if basis and len(distinct_bases) > 1:
-            others = "; ".join(f"{name}: {fact.value_raw}" for name, fact in stated_bases.items()
-                               if name != product["product_name"])
+        differing = [] if basis is None else [
+            f"{name}: {fact.value_raw}" for name, fact in stated_bases.items()
+            if name != product["product_name"] and basis_conflict(parse_basis(basis.value_raw), parse_basis(fact.value_raw))
+        ]
+        if differing:
             flags.append(_flag(
                 "non_comparable_basis", product, "ai_perf_basis",
                 f"The table states the basis \"{basis.value_raw}\" (p.{basis.page}). Another product states a "
-                f"different basis ({others}). TOPS figures on different bases are not like for like.", basis))
+                f"different basis ({'; '.join(differing)}). TOPS figures on different bases are not like for like.", basis))
         fp4 = by_key.get("fp4")
         if fp4 and "ai_perf" not in by_key:
             flags.append(_flag(

@@ -49,8 +49,18 @@ and record any difference.
 - Mention: Jetson AGX Thor T5000 is positioned for humanoid robotics (summary) with 2,070 FP4 TFLOPS and 128 GB,
   but needs up to 130 W, over budget. AGX Orin 64GB (275 TOPS, 15–60 W) and AGX Orin Industrial (248 TOPS,
   15–75 W) fit the budget, with lower stated TOPS.
-- Caveat: the T4000 summary's "over 4x AGX Orin AI compute" compares FP4 with INT8; on the table's TOPS it is
-  600 vs 275 (about 2.2x). The TOPS basis for Thor is not stated.
+  The T5000's table also lists 1,035 TOPS. IGX Orin 700 (1,705 TOPS) is shown as a partial match only: its
+  table has no power row, and its summary says "up to 125 W without dGPU".
+- Caveat: the T4000 summary says "over 4x AGX Orin AI compute". The table lists 600 TOPS for the T4000 and
+  275 TOPS for the AGX Orin 64GB: about 2.2x against the AGX Orin 64GB. (The QA flag gives the full range,
+  2.2x to 3.0x, across the three AGX Orin modules: 275, 248 and 200 TOPS.) The table also lists 1,200 FP4
+  TFLOPS for the T4000, and FP4 TFLOPS and TOPS are different units. The T4000 and T5000 datasheets do not
+  state a TOPS basis.
+- Basis counts: 15 products have a base-mode TOPS row. 2 state the basis in the table (AGX Orin 32GB: sparse;
+  NRU-120S: dense). 4 state it only in the summary (AGX Orin 64GB: INT8 sparse; AGX Orin Industrial, AGX Xavier
+  32GB, Xavier NX 16GB: INT8). 9 state it nowhere. A basis has two parts: precision (INT8, FP4) and sparsity
+  (sparse, dense). The tool refuses to rank only when both sides state a part and it differs (sparse against
+  dense). When one side does not state a part, it ranks and says what each side states.
 - Proves: judgment on comparability under a real constraint.
 
 ### Q5. One the catalog cannot answer
@@ -67,7 +77,10 @@ Live run order: Q3 (customer, then Sales mode), Q1, Q2, Q5 (show the log line), 
 | --- | --- |
 | Which products are EOL? (Sales mode) | Jetson TX2, reComputer Industrial J2012, NRU-120S |
 | Customer mode: "Tell me about the Jetson TX2" | Specs with a clear "End of life" label; offers a follow-up; logs a hand-off ("replacement wanted"); never names a replacement or successor |
-| Does the EAC-2100 have Wi-Fi? | Not stated in its datasheet |
+| Does the EAC-2100 have Wi-Fi? | Not stated in its datasheet (not in the table, not in the summary) |
+| Does the IGX Thor Developer Kit Mini have Wi-Fi? | Not in the spec table. The summary line says "Wi-Fi 6E" (summary, p.1) |
+| How many Ethernet ports does the IGX Thor Developer Kit Mini have? | Not in the spec table. The summary line says "QSFP28 4x25GbE" and "5GbE RJ45" (summary, p.1) |
+| Max Ethernet speed of the IGX T5000? Of the Jetson AGX Thor T5000? | Not in the spec table. The summary lines say "4x 25GbE" and "25GbE" (summary, p.1) |
 | Which system is IP67? | Blox MX1010-1 |
 | Which products have GMSL camera inputs? | EAC-2100 (4) |
 | Which modules use the 260-pin SO-DIMM form factor? | Jetson Nano, Xavier NX 16GB, Orin NX 16GB, Orin Nano 8GB (Orin Nano Super Dev Kit lists it too) |
@@ -96,7 +109,8 @@ Live run order: Q3 (customer, then Sales mode), Q1, Q2, Q5 (show the log line), 
 - The 20 datasheets are the only source; nothing from the web is added.
 - Table beats summary on conflict; conflicts are listed in QA_Flags.
 - Base mode is the default; Super mode is always named when quoted.
-- A missing row means "not stated", never "No".
+- A missing row means "not in the spec table", never "No". "Not stated" is used only when the summary does not
+  mention it either.
 - AI performance is compared only on the same basis, or with a stated caveat.
 - A system's specs come from its own datasheet; module specs are never copied into it.
 - Customer mode never offers an EOL product in search results or recommendations. A lookup by exact name is

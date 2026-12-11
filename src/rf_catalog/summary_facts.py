@@ -22,7 +22,10 @@ PIN_COMPATIBLE = re.compile(r"pin-compatible with ([^.;,]+)")
 BUILT_ON = re.compile(r"built on (?:the )?([^.;,]+?)(?: module)?(?=[.;,]|$)")
 CARRIER_FOR = re.compile(r"(?<!pin-)compatible with (?:all )?([^.;,]+?) modules")
 CLAUSE_SEPARATOR = re.compile(r"[;,]\s+|\s+—\s+|\.\s+|\.$")
+BRACKETS = re.compile(r"\([^()]*\)")
 BASIS_QUALIFIERS = {"sparse", "dense"}
+# A relationship target that is only a pronoun cannot be resolved by a pattern.
+PRONOUNS = {"it", "them", "this", "that", "these", "those", "the same"}
 
 
 @dataclass
@@ -57,6 +60,23 @@ def clause_spans(text: str) -> list[tuple[int, int]]:
     return spans
 
 
+def context_clauses(text: str) -> list[tuple[int, int]]:
+    """Clauses for the `context` column. Brackets stay whole, so "(802.3af, 30W total)" is not cut in two.
+
+    `clause_spans` above is kept as it is for the coverage count in the build log.
+    """
+    masked = BRACKETS.sub(lambda match: "_" * len(match.group()), text)
+    return clause_spans(masked)
+
+
+def clause_at(text: str, position: int) -> str:
+    """The clause that holds one position of the summary."""
+    for start, end in context_clauses(text):
+        if start <= position < end:
+            return text[start:end].strip()
+    return ""
+
+
 def _with_unit(fact: Fact) -> str:
     return fact.value_raw if not fact.unit or fact.unit in fact.value_raw else f"{fact.value_raw} {fact.unit}"
 
@@ -68,10 +88,11 @@ def extract_summary_facts(product: dict, products: list[dict], config: dict, res
     if not text:
         return result
 
-    def fact(key: str, raw: str, num=None, low=None, high=None, unit: str = "") -> Fact:
+    def fact(key: str, raw: str, num=None, low=None, high=None, unit: str = "", at: int | None = None) -> Fact:
         made = Fact(product_id=product_id, product_name=name, group="Summary", attribute_printed="",
                     canonical_key=key, mode="", value_raw=raw, value_num=num, value_min=low, value_max=high,
-                    unit=unit, source_file=doc.source_file, page=1, source_type="summary")
+                    unit=unit, source_file=doc.source_file, page=1, source_type="summary",
+                    context="" if at is None else clause_at(text, at))
         result.facts.append(made)
         return made
 
@@ -86,7 +107,7 @@ def extract_summary_facts(product: dict, products: list[dict], config: dict, res
 
     # ---- price, part number, lifecycle year, CPU type
     for match in PRICE.finditer(text):
-        fact("price_usd_list", match.group(0), num=to_number(match.group(1)), unit="USD")
+        fact("price_usd_list", match.group(0), num=to_number(match.group(1)), unit="USD", at=match.start())
         summary_only("price_usd_list", match.group(0))
         result.spans.append(match.span())
         _count(stats, "price", used=True)
@@ -94,15 +115,15 @@ def extract_summary_facts(product: dict, products: list[dict], config: dict, res
     for index, match in enumerate(PART_NUMBER.finditer(text)):
         result.spans.append(match.span())
         if index == 0:  # positional rule: the first part number in a summary is the product's own
-            fact("part_number", match.group(1))
+            fact("part_number", match.group(1), at=match.start())
             summary_only("part_number", match.group(0))
             _count(stats, "part_number", used=True)
         else:  # a later part number belongs to another product that the pattern cannot name
-            fact("part_number_mentioned", match.group(1))
+            fact("part_number_mentioned", match.group(1), at=match.start())
             _count(stats, "part_number", used=False)
 
     for match in UNTIL_YEAR.finditer(text):
-        fact("lifecycle_until_year", match.group(0), num=int(match.group(1)))
+        fact("lifecycle_until_year", match.group(0), num=int(match.group(1)), at=match.start())
         summary_only("lifecycle_until_year", match.group(0))
         result.spans.append(match.span())
         _count(stats, "until_year", used=True)
@@ -110,7 +131,7 @@ def extract_summary_facts(product: dict, products: list[dict], config: dict, res
     for index, match in enumerate(CPU_TYPE.finditer(text)):
         result.spans.append(match.span())
         if index == 0:
-            fact("cpu_type", match.group(1))
+            fact("cpu_type", match.group(1), at=match.start())
             summary_only("cpu_type", match.group(1))
         _count(stats, "cpu_type", used=index == 0)
 
@@ -118,7 +139,6 @@ def extract_summary_facts(product: dict, products: list[dict], config: dict, res
     claim_units = config["summary"]["claim_units"]
     unit_pattern = "|".join(re.escape(unit) for unit in sorted(claim_units, key=len, reverse=True))
     claim_pattern = re.compile(rf"(?<![\w.$-])({NUM})(?:\s?[–-]\s?({NUM}))?\s?({unit_pattern})(?![\w/])")
-    basis_stored = False
     for match in claim_pattern.finditer(text):
         low_text, high_text, unit = match.groups()
         end = match.end()
@@ -132,16 +152,13 @@ def extract_summary_facts(product: dict, products: list[dict], config: dict, res
         low = to_number(low_text)
         high = to_number(high_text) if is_range else None
         key = f"summary_claim_{slugify(unit).replace('-', '_')}"
+        # A summary claim is kept with its clause. "30W" may be a PoE budget and "125 W" may be "without dGPU".
         if is_range:
-            fact(key, raw, low=low, high=high, unit=unit)
+            fact(key, raw, low=low, high=high, unit=unit, at=match.start())
         else:
-            fact(key, raw, num=low, unit=unit)
+            fact(key, raw, num=low, unit=unit, at=match.start())
 
         spec = claim_units[unit]
-        if spec.get("states_basis") and not basis_stored:
-            basis = unit + (f" ({qualifier})" if qualifier.lower() in BASIS_QUALIFIERS else "")
-            fact("ai_perf_basis_summary", basis)
-            basis_stored = True
 
         def same(table_fact: Fact | None) -> bool:
             if table_fact is None:
@@ -152,6 +169,25 @@ def extract_summary_facts(product: dict, products: list[dict], config: dict, res
 
         base_fact = by_key.get(spec.get("base", ""))
         super_fact = by_key.get(spec.get("super", ""))
+
+        # A basis in the summary ("INT8 TOPS (sparse)") is attached only to the table row whose number the
+        # summary quotes: the base row or the Super mode row. No matching number: not attached, and flagged.
+        if spec.get("states_basis"):
+            basis = unit + (f" ({qualifier})" if qualifier.lower() in BASIS_QUALIFIERS else "")
+            if "super" in qualifier.lower() and same(super_fact):
+                quoted_row = super_fact
+            elif same(base_fact):
+                quoted_row = base_fact
+            elif same(super_fact):
+                quoted_row = super_fact
+            else:
+                quoted_row = None
+            if quoted_row is not None:
+                fact(f"{quoted_row.canonical_key}_basis_summary", basis, at=match.start())
+            else:
+                flag("summary_only_fact", f"{spec['base']}_basis_summary",
+                     f"The summary line states the basis \"{basis}\" for the figure \"{raw}\". That figure matches "
+                     "no row in the table, so the basis is not attached to any row.")
         comparable = bool(spec) and not (spec.get("range_only") and not is_range)
         if not comparable or (base_fact is None and super_fact is None):
             summary_only(key, raw)
@@ -179,7 +215,7 @@ def extract_summary_facts(product: dict, products: list[dict], config: dict, res
         own = by_key.get("ai_perf")
         peers = [p for p in products if family and p["by_key"].get("module_family")
                  and p["by_key"]["module_family"].value_raw == family and p["by_key"].get("ai_perf")]
-        fact("vendor_claim", claim)
+        fact("vendor_claim", claim, at=match.start())
         if in_catalog != "family" or not own or not peers:
             summary_only("vendor_claim", claim)
             _count(stats, "comparative_claim", used=False)
@@ -205,6 +241,16 @@ def extract_summary_facts(product: dict, products: list[dict], config: dict, res
         for match in pattern.finditer(text):
             result.spans.append(match.span())
             for target in [part.strip() for part in match.group(1).split("/")]:
+                if target.casefold() in PRONOUNS:
+                    # "pin-compatible with it": only the sentence says what "it" is. Keep the whole clause,
+                    # mark the link unresolved and flag it. Nothing is resolved by hand.
+                    clause = clause_at(text, match.start())
+                    result.links.append(make_link(product_id, name, relation, clause, ("", "", "unresolved"), summary_fact))
+                    flag("unresolved_reference", relation,
+                         f"The summary line says \"{clause}\". The pattern cannot tell which product \"{target}\" "
+                         "refers to. The link is kept with no target.")
+                    _count(stats, stat, used=False)
+                    continue
                 resolved = resolver.resolve(target)
                 result.links.append(make_link(product_id, name, relation, target, resolved, summary_fact))
                 _count(stats, stat, used=resolved[2] != "no")  # a target the catalog cannot name is a miss
@@ -216,7 +262,7 @@ def extract_summary_facts(product: dict, products: list[dict], config: dict, res
             position = text.find(keyword, start, end)
             if position >= 0:
                 clause = text[start:end].strip()
-                fact(f"summary_kw_{key}", clause)
+                fact(f"summary_kw_{key}", clause, at=position)
                 summary_only(f"summary_kw_{key}", clause)
                 result.spans.append((position, position + len(keyword)))
                 _count(stats, "keyword", used=True)
