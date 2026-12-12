@@ -1487,7 +1487,8 @@ Call: `request_followup(question=..., requirements={product, quantity}, reason="
  "logged": true,
  "reason": "pricing_availability",
  "suggested_owner": "Sales",
- "say": "I have passed this to Sales for a follow-up."
+ "what_happened": "One line was added to the local file followups.jsonl. Nothing was sent.",
+ "say": "I have logged this for Sales to follow up."
 }
 ```
 
@@ -1523,12 +1524,13 @@ Call: `get_product("Jetson TX2")`
   "lifecycle_label": "End of life",
   "page": 1,
   "source_type": "table",
-  "note": "This product is end of life. It is shown because it was asked for by name. No datasheet states a migration path, so do not name an official substitute. Current products may be listed only with the label 'spec-similar, not an official migration path'. Offer a follow-up from Sales.",
+  "note": "This product is end of life. It is shown because it was asked for by name. No datasheet states a migration path, so do not name an official substitute. Current products may be listed only with the label 'spec-similar, not an official migration path'.",
   "handoff_logged": {
    "logged": true,
    "reason": "replacement_wanted",
    "suggested_owner": "Sales",
-   "say": "I have passed this to Sales for a follow-up."
+   "what_happened": "One line was added to the local file followups.jsonl. Nothing was sent.",
+   "say": "I have logged this for Sales to follow up."
   }
  },
  "values": [
@@ -1786,6 +1788,6 @@ Call: `get_product("IGX Thor Developer Kit Mini", fields=["wifi_bluetooth"])`
 ## Follow-up log after these runs (`followups.jsonl`)
 
 ```json
-{"timestamp": "2026-12-11T07:33:29+00:00", "mode": "customer", "question": "Price and lead time for 1,000 Jetson AGX Orin 64GB modules", "requirements": {"product": "Jetson AGX Orin 64GB", "quantity": 1000}, "reason": "pricing_availability", "suggested_owner": "Sales", "contact": null}
-{"timestamp": "2026-12-11T07:33:29+00:00", "mode": "customer", "question": "Customer asked about Jetson TX2 (EOL).", "requirements": {"product": "Jetson TX2"}, "reason": "replacement_wanted", "suggested_owner": "Sales", "contact": null}
+{"timestamp": "2026-12-12T10:15:07+00:00", "mode": "customer", "question": "Price and lead time for 1,000 Jetson AGX Orin 64GB modules", "requirements": {"product": "Jetson AGX Orin 64GB", "quantity": 1000}, "reason": "pricing_availability", "suggested_owner": "Sales", "contact": null}
+{"timestamp": "2026-12-12T10:15:07+00:00", "mode": "customer", "question": "Customer asked about Jetson TX2 (EOL).", "requirements": {"product": "Jetson TX2"}, "reason": "replacement_wanted", "suggested_owner": "Sales", "contact": null}
 ```

@@ -145,6 +145,8 @@ def test_q5_price_is_not_stated_and_a_followup_writes_one_line(customer):
         question="Price and lead time for 1,000 Jetson AGX Orin 64GB modules",
         requirements={"product": "Jetson AGX Orin 64GB", "quantity": 1000}, reason="pricing_availability")
     assert reply["logged"] and reply["suggested_owner"] == "Sales"
+    assert reply["say"] == "I have logged this for Sales to follow up."
+    assert "Nothing was sent" in reply["what_happened"]
     lines = log_lines(customer)
     assert len(lines) == 1
     assert lines[0]["reason"] == "pricing_availability" and lines[0]["mode"] == "customer"
@@ -159,6 +161,7 @@ def test_pocket_a_tx2_in_customer_mode(customer):
     assert result["end_of_life"]["lifecycle_label"] == "End of life"
     assert value_of(result, "power_max_w")["value"] == 15  # the specs are still answered
     assert result["end_of_life"]["handoff_logged"]["logged"] is True
+    assert result["end_of_life"]["handoff_logged"]["say"] == "I have logged this for Sales to follow up."
     lines = log_lines(customer)
     assert len(lines) == 1 and lines[0]["reason"] == "replacement_wanted" and lines[0]["suggested_owner"] == "Sales"
     text = json.dumps(result).lower()
@@ -346,6 +349,7 @@ def test_replacement_handoff_is_logged_once_per_product_per_run(customer):
     compared = customer.compare_products(["Jetson TX2", "Jetson Nano"])
     assert first["end_of_life"]["handoff_logged"]["logged"] is True
     assert again["end_of_life"]["handoff_logged"]["new_log_line"] is False
+    assert again["end_of_life"]["handoff_logged"]["say"] == "This was already logged for Sales earlier in this session."
     assert compared["products"][0]["end_of_life"]["handoff_logged"]["new_log_line"] is False
     assert [line["requirements"]["product"] for line in log_lines(customer)] == ["Jetson TX2"]
     customer.get_product("NRU-120S")  # another product gets its own line
@@ -594,3 +598,43 @@ def test_an_ambiguous_partial_name_lists_no_eol_name(customer, partial):
     assert "Did you mean" in str(error.value)
     assert not any(name in str(error.value) for name in EOL_NAMES)
     assert not log_lines(customer)  # nothing was resolved, so no hand-off is logged
+
+
+# ---------- wording fixes from the Claude Desktop transcripts (12 December 2026) ----------
+
+def test_followup_tool_says_it_only_writes_a_local_file():
+    """Claude Desktop blocked the tool when its description read like contacting a person."""
+    import asyncio
+
+    from agent import mcp_server
+
+    tools = {tool.name: tool for tool in asyncio.run(mcp_server.mcp.list_tools())}
+    description = tools["request_followup"].description
+    assert "Add one line to a local log file (logs/followups.jsonl) on this machine" in description
+    assert "Nothing is sent anywhere" in description and "no network call" in description
+    for wording in ("hand-off", "for a person", "passed", "notify", "contact details"):
+        assert wording not in description, wording
+
+
+def test_no_tool_result_says_passed_to_sales(customer):
+    replies = [customer.request_followup("Price for 10 units", reason="pricing_availability"),
+               customer.request_followup("Is a 4 GB version planned?", reason="not_in_datasheet"),
+               customer.get_product("Jetson TX2"), customer.get_product("Jetson TX2")]
+    for reply in replies:
+        assert "passed" not in json.dumps(reply).lower()
+    assert replies[1]["say"] == "I have logged this for an applications engineer to follow up."
+
+
+def test_system_prompt_has_the_voice_and_length_rules():
+    from pathlib import Path
+
+    prompt = (Path(__file__).resolve().parents[1] / "agent" / "system_prompt.md").read_text(encoding="utf-8")
+    for line in ("Never criticise the user's question or requirement.",
+                 "Never give design or engineering advice that is not in a tool result.",
+                 "Never use the user's name.",
+                 "Check before you choose",
+                 "I could not log this request.",
+                 "I have logged this for Sales to follow up.",
+                 "6 lines at most", "about 200 words", "3 lines", "at most 2 questions"):
+        assert line in prompt, line
+    assert "passed this to" not in prompt

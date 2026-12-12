@@ -19,7 +19,7 @@ All numbers in this README come from the build log or from the tests. Nothing is
 | Printed attribute names | 77, all mapped. 0 unmapped, 0 unparsed values, 0 duplicate rows, 0 malformed rows |
 | Products sheet | 20 rows, 95 columns. 645 of 1,900 cells are filled |
 | QA flags | 89: 10 for customers, 79 for Sales |
-| Tests | 145 pass |
+| Tests | 148 pass |
 
 ---
 
@@ -86,7 +86,7 @@ flowchart TD
         I --> J["agent/catalog_api.py<br/>filter, compare, rank.<br/>Mode rules live here"]
         J --> K["agent/mcp_server.py<br/>5 tools over stdio"]
         K --> L["Claude Desktop<br/>customer server or Sales server"]
-        J --> M["logs/followups.jsonl<br/>hand-offs for a person"]
+        J --> M["logs/followups.jsonl<br/>local log of follow-up requests"]
     end
 ```
 
@@ -261,7 +261,7 @@ None of this is in the build. Section 9 says how I would add it without giving u
 
 ## 7. Tests
 
-`pytest -q` runs 145 tests in four files:
+`pytest -q` runs 148 tests in four files:
 
 | File | What it checks |
 | --- | --- |
@@ -285,13 +285,15 @@ tools, and each tool result carries the file, page and source type of every valu
 | `search_products` | Exact filters. Returns matches, partial matches and excluded products, each with the sourced value that failed |
 | `get_product` | One product's values, each with its page |
 | `compare_products` | Two or more products, field by field: same, different, and not compared (a blank side) |
-| `request_followup` | Logs a question the datasheets cannot answer (price, stock, lead time) for a person |
+| `request_followup` | Adds one line to a local log file for a question the datasheets cannot answer (price, stock, lead time). Sends nothing |
 
 Rules that live in code (`agent/catalog_api.py`), not in the prompt:
 
 - **Modes.** The mode comes from the `RF_MODE` environment variable when the server starts. It is not a tool
-  argument, so the model cannot change it. Customer mode never lists an end-of-life product: it returns a
-  count only ("1 end-of-life product not shown"). Sales mode lists them, labelled EOL.
+  argument, so the model cannot change it. In the demo, the mode is set by which server the client connects
+  to. The customer client connects only to the customer server, so the model never has a Sales tool to pick.
+  Customer mode never lists an end-of-life product: it returns a count only ("1 end-of-life product not
+  shown"). Sales mode lists them, labelled EOL.
 - **A missing value never passes or fails a filter.** The product becomes a partial match, and a partial
   match is never a recommendation.
 - **"Not stated" means not in the table and not in the summary.** When a field has no table row, the tool says
@@ -305,13 +307,15 @@ Rules that live in code (`agent/catalog_api.py`), not in the prompt:
 
 ### Connect it to Claude Desktop
 
-1. Copy the two entries from `agent/claude_desktop_config.example.json` into your Claude Desktop config and
-   replace the placeholder paths. Find the file from Claude Desktop > Settings > Developer > Edit Config.
+1. `agent/claude_desktop_config.example.json` has one entry per mode. Copy **only the entry for the mode you
+   want** into your Claude Desktop config and replace the placeholder paths: `nvidia-catalog-customer` for a
+   customer chat, `nvidia-catalog-sales` for a Sales chat. Never connect both in a demo chat. Find the file from Claude Desktop > Settings > Developer > Edit Config.
    Quit Claude Desktop fully before you edit it, and back it up first.
-2. Start Claude Desktop. Both servers show "Running" under Settings > Desktop app > Extensions.
+2. Start Claude Desktop. The server shows "Running" under Settings > Desktop app > Extensions.
 3. Create a Project and paste `agent/system_prompt.md` into its instructions.
-4. In a chat, keep only one of the two servers on. Both expose the same tool names. Every tool description
-   starts with "Mode: customer." or "Mode: sales.", and every tool result names its mode.
+4. To change mode, quit Claude Desktop, swap the entry and start it again. Both servers expose the same tool
+   names, so as a second check every tool description starts with "Mode: customer." or "Mode: sales.", and
+   every tool result names its mode.
 
 Manual check of the server (it waits for a client on stdin):
 

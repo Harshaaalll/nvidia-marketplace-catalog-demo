@@ -73,6 +73,8 @@ Sales-only: `lifecycle_eol`, `variant_not_in_catalog`, `missing_core_spec`, `der
 not on the TOPS row [13].
 
 ## 7. Agent rules that live in code (Part II)
+- In the demo, the mode is set by which server the client connects to. The customer client connects only to
+  the customer server; both servers are never connected in one chat [86].
 - Mode comes from `RF_MODE`. Customer mode never offers an EOL product; a lookup by exact name answers with an
   "End of life" label and logs a hand-off [21–25].
 - Filters: base-mode power decides; ambient temperature uses device operating temperature only; a missing

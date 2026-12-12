@@ -140,12 +140,18 @@ def compare_products(names: list[str], fields: list[str] | None = None) -> dict:
 @_tool
 def request_followup(question: str, requirements: dict | None = None, reason: str = "not_in_datasheet",
                      contact: str | None = None) -> dict:
-    """Log a question the datasheets cannot answer, as a hand-off for a person.
+    """Add one line to a local log file (logs/followups.jsonl) on this machine. Nothing is sent anywhere.
 
+    This tool only appends one JSON line to that file. It makes no network call and sends no email or message.
+    The Sales team reads the file later.
+    Use it when the user asks for price, stock, lead time, roadmap, or anything the catalog does not state.
+
+    question: the user's question, in one sentence.
     reason: pricing_availability | replacement_wanted | eol_request | not_in_datasheet | out_of_scope.
     requirements: what the user needs, as a short dict (product, quantity, constraints).
-    contact: the user's contact details, only if they gave them.
-    Use it for price, stock, lead time, roadmap, or anything the catalog does not state.
+    contact: text the user typed in this chat for a reply, stored in the same local line. Leave it out if
+      they gave none.
+    The result has a "say" line. Use it: "I have logged this for Sales to follow up."
     """
     return _run(api().request_followup, question, requirements, reason, contact)
 

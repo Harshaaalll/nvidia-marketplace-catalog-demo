@@ -272,14 +272,14 @@ class CatalogAPI:
             **self._source(index, "lifecycle_status"),
             "note": ("This product is end of life. It is shown because it was asked for by name. No datasheet states "
                      "a migration path, so do not name an official substitute. Current products may be listed only "
-                     "with the label 'spec-similar, not an official migration path'. Offer a follow-up from Sales."),
+                     "with the label 'spec-similar, not an official migration path'."),
         }
         if self.mode == "customer":
             name = self.products[index]["product_name"]
             if name in self._handoffs_logged:  # one line per product per server run
                 notice["handoff_logged"] = {"logged": True, "new_log_line": False, "reason": "replacement_wanted",
                                             "suggested_owner": FOLLOWUP_OWNERS["replacement_wanted"],
-                                            "say": "This was already passed to Sales earlier in this session."}
+                                            "say": "This was already logged for Sales earlier in this session."}
             else:
                 notice["handoff_logged"] = self.request_followup(
                     question=question, requirements={"product": name}, reason="replacement_wanted")
@@ -645,7 +645,7 @@ class CatalogAPI:
 
     def request_followup(self, question: str, requirements: dict | None = None,
                          reason: str = "not_in_datasheet", contact: str | None = None) -> dict:
-        """Log a question the catalog cannot answer as a hand-off for a person."""
+        """Add one line to the local follow-up log (followups.jsonl). Nothing is sent anywhere."""
         if reason not in FOLLOWUP_OWNERS:
             raise CatalogError(f"Unknown reason {reason!r}. Use one of {sorted(FOLLOWUP_OWNERS)}.")
         if self.log_dir is None:
@@ -660,4 +660,7 @@ class CatalogAPI:
         with path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
         return {"logged": True, "reason": reason, "suggested_owner": record["suggested_owner"],
-                "say": f"I have passed this to {record['suggested_owner']} for a follow-up."}
+                "what_happened": "One line was added to the local file followups.jsonl. Nothing was sent.",
+                "say": "I have logged this for "
+                       f"{'an applications engineer' if record['suggested_owner'] == 'AE' else record['suggested_owner']}"
+                       " to follow up."}

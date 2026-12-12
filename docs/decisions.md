@@ -99,7 +99,7 @@ The original brief still wins over everything.
 
 ### Checkpoint 3 fixes (11 December 2026)
 66. The `ranking` block covers only the matches shown: its caveats, its `basis` list and its `order`. Rows are chosen by the sort field, highest first. When the shown rows are not comparable, they are returned in name order and no `order` is given.
-67. `replacement_wanted` is logged once per product per server run. A second lookup of the same EOL product returns "already passed to Sales" and writes no line.
+67. `replacement_wanted` is logged once per product per server run. A second lookup of the same EOL product returns "already logged for Sales" and writes no line.
 68. Both servers expose the same tool names. The mode is read from `RF_MODE` at start and written into the server instructions and the first line of every tool description ("Mode: customer." or "Mode: sales."). A wrong `RF_MODE` stops the server at start with exit code 2.
 69. The agent imports `rf_catalog.basis` and `rf_catalog.summary_facts`. `agent/__init__.py` puts `<repo>/src` on the import path, so the config needs only the repo root on `PYTHONPATH`. Checked with a stdio run that uses exactly the Claude Desktop entries, from a working folder outside the repo, in both modes.
 70. Demo query 1 keeps the decided wording: "What's the power draw of the Jetson Orin Nano 8GB, and where is that in the datasheet?"
@@ -114,6 +114,17 @@ Fixes from the independent code review (11 December 2026). Only bugs that change
 76. `search_products` takes `sort_order`: "desc" (highest first, the default) or "asc" (lowest first). `sort_by` needs one number field. A text field is an error. Several fields are shown side by side and never ranked.
 77. A loosely typed filter is an error, never an empty result: `true` on a text field, a text where `in` needs a list, a missing value, an unknown `product_type`. On a yes/no field, "true" and "yes" mean the printed "Yes". `contains` ignores spaces ("EN 50155" finds "EN50155"). `limit` is kept between 1 and 50.
 78. Decision 13 stays: a figure with a headline-claim note on it is not ranked against other products. The reason no longer says "different unit" when both sides are FP4 TFLOPS. In customer mode the note is left out of the reason if it names an end-of-life product.
+
+Fixes from the first Claude Desktop transcripts (12 December 2026). Facts and sources were right in all 8 answers. The problems were in the prompt and the tool wording:
+
+79. Claude Desktop blocked `request_followup` as an outside communication, so query 5 wrote no log line. The tool description now says exactly what the tool does: it adds one line to a local file (`logs/followups.jsonl`) on this machine and sends nothing. The "say" text is "I have logged this for Sales to follow up." The same wording is used for the automatic `replacement_wanted` line. No tool result says "passed to".
+80. Price, stock or lead time: the agent logs the request at once, then asks for contact details. If the tool does not run, it says "I could not log this request." in one line. It never mentions auto mode, permissions or tool names.
+81. Voice: a helpful product specialist talking to a customer. It never criticises the question or the requirement, never gives design or engineering advice that is not in a tool result, never uses anything known about the user from outside the chat, and never uses the user's name.
+82. Every sentence that states a product fact or a number comes from a tool result and carries its source. The only extra is one section, "Check before you choose", with at most 2 short notes that follow directly from cited values. An unclear requirement gets one short question at the end.
+83. Lengths: spec lookup, 6 lines at most. Filter or recommendation, 3 products at most and about 200 words. Comparison, one table plus 3 lines at most.
+84. "What should we move to?" for an end-of-life product with no requirements: the End of life label, "no datasheet states a migration path", "logged for Sales", then at most 2 questions (power limit, memory). No assumed limits and no comparison until the user answers.
+85. Code freeze from 12 December 2026: no new features and no refactors. Agent code changes only for a bug reported from a Claude Desktop transcript. Every change means a restart and a re-run of all transcripts.
+86. In the demo, the mode is set by which server the client connects to. The customer client connects only to the customer server (`nvidia-catalog-customer`). The Sales client connects only to the Sales server. Both servers are never connected in a demo chat: with both connected, the model picks the mode, and that is wrong. The mode line in every tool description (decision 68) stays as a second check. To change mode: quit Claude Desktop, switch the config entry, start it again.
 
 ### Measured shortfalls to report in the README (no product-specific patterns will be added for these)
 - The agent has hand-written rules tuned on this catalog: `SUMMARY_NOT_ABOUT`, `RELATED_TABLE_FIELDS`, `CONDITIONAL_RULES` and the keyword list per field (`SUMMARY_TERMS`), all in `agent/catalog_api.py`. A new catalog needs new ones.
