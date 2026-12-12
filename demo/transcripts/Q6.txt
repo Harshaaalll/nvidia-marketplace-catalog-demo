@@ -1,0 +1,8 @@
+Jetson TX2: End of life (Source: NVIDIA_Jetson_TX2_datasheet.pdf, p.1).
+
+No datasheet states a migration path for it, so there is no official replacement I can name. I have logged this for Sales to follow up.
+
+To show current products that are spec-similar, I need two things from you:
+
+What is your power limit, in watts?
+How much memory do you need, in GB?

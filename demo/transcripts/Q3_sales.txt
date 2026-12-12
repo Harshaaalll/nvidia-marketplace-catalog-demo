@@ -1,0 +1,33 @@
+I'll search the catalog for fanless systems that meet -20 °C, PoE and 5G.
+
+Two systems meet all four requirements in the spec tables; one of them is end of life.
+
+EAC-2100 (Vecow), Active (Source: Vecow_EAC_2100_datasheet.pdf, p.1)
+
+Cooling: Fanless (Source: Vecow_EAC_2100_datasheet.pdf, p.1)
+Operating temperature minimum: -20 °C (datasheet: depends on power mode) (Source: Vecow_EAC_2100_datasheet.pdf, p.1)
+PoE: Yes (Source: Vecow_EAC_2100_datasheet.pdf, p.1)
+Cellular: 5G (Source: Vecow_EAC_2100_datasheet.pdf, p.2)
+
+reComputer Industrial J2012 (Seeed Studio), EOL: conditional match (Source: Seeed_Studio_reComputer_Industrial_J2012_datasheet.pdf, p.2)
+
+Cooling: Fanless, requires airflow (datasheet), EOL (Source: Seeed_Studio_reComputer_Industrial_J2012_datasheet.pdf, p.1)
+Operating temperature minimum: -20 °C (datasheet: requires airflow) (Source: Seeed_Studio_reComputer_Industrial_J2012_datasheet.pdf, p.1)
+PoE: Yes (Source: Seeed_Studio_reComputer_Industrial_J2012_datasheet.pdf, p.1)
+Cellular: 5G (Source: Seeed_Studio_reComputer_Industrial_J2012_datasheet.pdf, p.2)
+
+Partial match, not a recommendation: AIB-MN33-S1 (Aetina), Active (Source: Aetina_AIB_MN33_S1_datasheet.pdf, p.1)
+
+Operating temperature minimum: -25 °C (datasheet: depends on power mode), and PoE: Yes (Source: Aetina_AIB_MN33_S1_datasheet.pdf, p.1)
+Cellular: 5G (Source: Aetina_AIB_MN33_S1_datasheet.pdf, p.2)
+Cooling: the datasheet does not state it. I can confirm this with the vendor if you would like.
+
+Excluded
+
+Blox - MX1010-1: cellular is 4G/LTE (Source: AI_Blox_Blox_MX1010_1_datasheet.pdf, p.1)
+NRU-120S (EOL): cooling is Fan/Fanless (Source: Neousys_NRU_120S_datasheet.pdf, p.1) and cellular is 4G/LTE (Source: Neousys_NRU_120S_datasheet.pdf, p.2)
+
+Check before you choose
+
+The stated minimum for the EAC-2100 is -20 °C and you asked for -20 °C, so there is no margin.
+The EAC-2100 datasheet says its operating temperature depends on power mode.

@@ -1,0 +1,19 @@
+All values are base mode. Sources: A = NVIDIA_Jetson_AGX_Orin_64GB_datasheet.pdf, B = NVIDIA_Jetson_AGX_Orin_Industrial_datasheet.pdf.
+
+Spec	Jetson AGX Orin 64GB	Jetson AGX Orin Industrial	Source
+AI performance	275 TOPS	248 TOPS	A p.1, B p.1 (table)
+AI performance basis	INT8, sparse	INT8, sparsity not stated	A p.1, B p.1 (from the summary)
+FP32 performance	5.3 TFLOPS	4.8 TFLOPS	A p.1, B p.1 (table)
+Max power	60 W	75 W	A p.1, B p.1 (table)
+Min power	15 W	15 W	A p.1, B p.1 (table)
+Module TTP temperature, max	80 °C	85 °C	A p.1, B p.1 (table)
+Memory	64 GB LPDDR5, 204.8 GB/s	64 GB LPDDR5, 204.8 GB/s	A p.1, B p.1 (table)
+CPU cores	12	12	A p.1, B p.1 (table)
+CPU type (not compared)	12-core Cortex-A78AE (product summary, p.1)	Not stated in the datasheet	A p.1 (summary)
+GPU	Ampere, 2048 CUDA cores, 64 Tensor cores	Ampere, 2048 CUDA cores, 64 Tensor cores	A p.1, B p.1 (table)
+NVDLA engines	2	2	A p.1, B p.1 (table)
+Form factor	699-pin B2B (100x87mm)	699-pin B2B (100x87mm)	A p.1, B p.1 (table)
+Device type	System-on-Module	System-on-Module	A p.1, B p.1 (table)
+AI performance: the 64GB lists 275 TOPS and 5.3 FP32 TFLOPS; the Industrial lists 248 TOPS and 4.8 FP32 TFLOPS (Source: A p.1, B p.1). The TOPS basis is "INT8, sparse (from the summary, p.1)" for the 64GB against "INT8, sparsity not stated (from the summary, p.1)" for the Industrial.
+Power and temperature: max power is 60 W on the 64GB and 75 W on the Industrial, and the module TTP temperature maximum is 80 °C against 85 °C (Source: A p.1, B p.1). The TTP figure is a module limit, not an ambient operating temperature.
+CPU type: this is not a difference. The Industrial datasheet does not state it, and the 64GB value comes from the vendor's summary line only (Source: A p.1). I can ask the vendor to confirm it if you need it.

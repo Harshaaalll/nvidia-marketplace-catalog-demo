@@ -1,6 +1,7 @@
-"""Golden values: 44 reference values from the datasheet notes; N checked by hand.
+"""Golden values: 44 reference values from the datasheet notes, plus a check of every table value.
 
-Each value has its file and page (docs/datasheet_notes.md, section 6). N is filled in at Checkpoint 3.
+Each reference value has its file and page (docs/datasheet_notes.md, section 6). The last test checks that
+every table value is in the text of its cited PDF page. Both checks are automatic.
 """
 import csv
 from pathlib import Path

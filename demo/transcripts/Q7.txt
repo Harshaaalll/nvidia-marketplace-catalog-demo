@@ -1,0 +1,5 @@
+The datasheet for the Vecow EAC-2100 does not state whether it has Wi-Fi: the spec table has no Wi-Fi/Bluetooth row, and the vendor's summary line does not mention it either (Source: Vecow_EAC_2100_datasheet.pdf, p.1). This is a gap in the datasheet, not a "No".
+
+For connectivity, the vendor's summary line lists "4 GigE LAN w/ 2 PoE+" and CAN (product summary, p.1).
+
+Would you like me to log a request for Sales to confirm Wi-Fi support with the vendor?

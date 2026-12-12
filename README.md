@@ -1,6 +1,7 @@
 # NVIDIA Marketplace catalog and demo agent
 
-A take-home for the Forward Deployed Engineer role at Rapidflare.
+A pre-sales demo built on 20 product datasheets: a pipeline that makes a sourced catalog, and an agent that
+answers from it.
 
 - **Part I:** a Python pipeline turns 20 datasheet PDFs into one Excel catalog, in one run, with **no LLM**.
   Every value records its datasheet file, its page and how it was read.
@@ -9,7 +10,15 @@ A take-home for the Forward Deployed Engineer role at Rapidflare.
 
 The catalog is here: [`catalog/nvidia_marketplace_catalog.xlsx`](catalog/nvidia_marketplace_catalog.xlsx).
 
-All numbers in this README come from the build log or from the tests. Nothing is estimated.
+## Demo
+
+- [`demo/demo_pack.md`](demo/demo_pack.md): the Demo Pack for the Sales rep, to read before the call.
+- [`demo/demo_queries.md`](demo/demo_queries.md): the 5 demo queries, 2 pocket queries and the Sales run of
+  query 3, each with its recorded answer.
+- [`demo/transcripts/`](demo/transcripts/): the answers as recorded in Claude Desktop on 12 December 2026.
+
+All numbers in this README come from the build log, the tests or the recorded transcripts. Nothing is
+estimated.
 
 | Measured on the committed build | |
 | --- | --- |
@@ -19,7 +28,7 @@ All numbers in this README come from the build log or from the tests. Nothing is
 | Printed attribute names | 77, all mapped. 0 unmapped, 0 unparsed values, 0 duplicate rows, 0 malformed rows |
 | Products sheet | 20 rows, 95 columns. 645 of 1,900 cells are filled |
 | QA flags | 89: 10 for customers, 79 for Sales |
-| Tests | 148 pass |
+| Tests | 169 pass |
 
 ---
 
@@ -165,7 +174,9 @@ Two automatic checks run in the tests:
 - **44 reference values** from the datasheet notes are compared with the catalog: product, attribute, value,
   file and page. This is the check on the row.
 
-(Reference values checked by hand: **N, to be filled in by the author.**)
+A third check ran outside the repo during review, with a second PDF text tool (pdftotext, not the pipeline's
+pdfplumber): all 466 table rows (spec type, attribute and value together) matched a row on their cited page,
+and no PDF table row was missing from the catalog.
 
 The summary paragraph is where it falls short. The patterns are generic by rule: none may exist for one
 product's sentence.
@@ -176,7 +187,7 @@ product's sentence.
 | Numeric claims that could not be checked against a table row | 4 of 35 |
 | Part numbers the pattern could not assign to a product | 1 of 2 |
 | "pin-compatible with ..." links that could not be resolved | 1 of 2 |
-| Summary-vs-table conflicts found by hand that the pipeline missed | 2 |
+| Summary-vs-table conflicts found in review that the pipeline missed | 2 |
 
 - **The two missed conflicts.** Seeed reComputer Industrial J2012: the summary says "2x RJ45 (PoE opt)" and the
   table says PoE Port Count 1. IGX Thor Developer Kit Mini: the summary says "5GbE RJ45". No pattern reads
@@ -261,16 +272,18 @@ None of this is in the build. Section 9 says how I would add it without giving u
 
 ## 7. Tests
 
-`pytest -q` runs 148 tests in four files:
+`pytest -q` runs 169 tests in five files:
 
 | File | What it checks |
 | --- | --- |
 | `tests/test_extraction.py` | 44 reference values, value and page. Every table value (466) is found on its cited PDF page |
 | `tests/test_catalog.py` | Shape, sources on every value, modes, blanks, summary facts, flags, relationships, two builds identical |
 | `tests/test_no_llm.py` | No AI library import and no AI API host under `src/rf_catalog/` |
-| `tests/test_agent_tools.py` | The five demo queries, two pocket queries, mode rules, comparability, hand-off log, server start |
+| `tests/test_agent_tools.py` | The five demo queries, two pocket queries, mode rules, comparability, follow-up log, server start |
+| `tests/test_demo_docs.py` | The demo documents quote the recorded answers word for word: every line and every table cell |
 
 Most tests build the catalog from the PDFs first. They skip when `data/datasheets/` does not hold the 20 files.
+The 21 tests in `tests/test_demo_docs.py` need no PDFs.
 
 ---
 
@@ -309,8 +322,9 @@ Rules that live in code (`agent/catalog_api.py`), not in the prompt:
 
 1. `agent/claude_desktop_config.example.json` has one entry per mode. Copy **only the entry for the mode you
    want** into your Claude Desktop config and replace the placeholder paths: `nvidia-catalog-customer` for a
-   customer chat, `nvidia-catalog-sales` for a Sales chat. Never connect both in a demo chat. Find the file from Claude Desktop > Settings > Developer > Edit Config.
-   Quit Claude Desktop fully before you edit it, and back it up first.
+   customer chat, `nvidia-catalog-sales` for a Sales chat. Never connect both in a demo chat. On the build
+   used here, "Edit Config" is under Claude Desktop > Settings > Desktop app > Extensions. Older builds have
+   it under Settings > Developer. Quit Claude Desktop fully before you edit the file, and back it up first.
 2. Start Claude Desktop. The server shows "Running" under Settings > Desktop app > Extensions.
 3. Create a Project and paste `agent/system_prompt.md` into its instructions.
 4. To change mode, quit Claude Desktop, swap the entry and start it again. Both servers expose the same tool
@@ -338,6 +352,14 @@ It is prepared, not tested. It has no code-enforced rules and no follow-up log.
   in the summary text that the answer carries.
 - **The model words the answer.** The tools return facts and flags. The prompt asks for a source on every line,
   but the wording is not checked by code.
+- **The mode is a server setting, not a signed-in user.** Whoever starts the customer server gets customer
+  mode. There is no login. And Claude Desktop is not the prospect's website: the demo runs on a laptop.
+- **The client's settings can change the agent's voice.** In the first transcripts (12 December 2026) the
+  answers criticised the customer and added advice, because the client's personal instructions and account
+  memory reached the project. Fixed by separating project memory, clearing personal instructions and adding
+  voice and length rules to the prompt. The facts and sources were right in those answers; the voice was not.
+- **The client blocked `request_followup`** until its description said exactly what it does: it adds one line
+  to a local file and sends nothing. Before that fix, the price query wrote no log line.
 
 ---
 
@@ -347,7 +369,7 @@ It is prepared, not tested. It has no code-enforced rules and no follow-up log.
 to many companies, and it is a proposal.
 
 The steps that cost the most time here were per-customer: learning the layout, mapping attribute names, and
-checking the catalog by hand. The plan keeps the rule "every value is found on its cited page".
+reviewing the catalog. The plan keeps the rule "every value is found on its cited page".
 
 1. **An LLM drafts, code extracts.** For a new customer, an LLM reads a few datasheets and drafts a layout
    profile and the attribute mappings as a config diff. It writes config, never values.
@@ -385,6 +407,10 @@ agent/
   backup_project/               CSV and prompt for a Claude Project without tools
 catalog/                        the built catalog (xlsx and CSV)
 tests/                          pytest
+demo/demo_pack.md               the Demo Pack for the Sales rep
+demo/demo_queries.md            the demo queries with their recorded answers
+demo/loom_scripts.md            outlines for the two recordings
+demo/transcripts/               the answers as recorded in Claude Desktop
 demo/tool_outputs.md            raw tool output for the demo queries
 docs/                           requirements, datasheet notes, design, decisions, demo plan
 logs/followups.sample.jsonl     example hand-off lines

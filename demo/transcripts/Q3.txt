@@ -1,0 +1,22 @@
+One system meets all four requirements: the Vecow EAC-2100 (Edge System, lifecycle status Active).
+
+Requirement	EAC-2100 value	Source
+Fanless	Cooling: Fanless	Vecow_EAC_2100_datasheet.pdf, p.1
+Runs at -20 °C	Operating temperature minimum: -20 °C (datasheet: depends on power mode)	Vecow_EAC_2100_datasheet.pdf, p.1
+PoE	Yes	Vecow_EAC_2100_datasheet.pdf, p.1
+5G	Cellular: 5G	Vecow_EAC_2100_datasheet.pdf, p.2
+
+Partial match, not a recommendation: Aetina AIB-MN33-S1
+
+It lists a -25 °C operating minimum (datasheet: depends on power mode) and PoE (Source: Aetina_AIB_MN33_S1_datasheet.pdf, p.1).
+It lists 5G cellular (Source: Aetina_AIB_MN33_S1_datasheet.pdf, p.2).
+The datasheet does not state the cooling type: there is no Cooling row in the spec table and the summary line does not mention it. I can log a request to confirm this with the vendor if you would like.
+
+Excluded: Blox - MX1010-1, because its cellular row is 4G/LTE (Source: AI_Blox_Blox_MX1010_1_datasheet.pdf, p.1).
+
+1 end-of-life product not shown.
+
+Check before you choose
+
+The EAC-2100's stated minimum is -20 °C and you asked for -20 °C, so there is no margin.
+The datasheet says the EAC-2100's operating temperature depends on power mode.

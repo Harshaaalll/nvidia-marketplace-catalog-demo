@@ -1,0 +1,24 @@
+I'll check the catalog for the modules and systems that fit a 75 W limit and compare their stated AI performance.
+
+Jetson T4000 lists the highest AI performance within 75 W: 600 TOPS at 40–70 W, base mode. All figures below are base mode, for modules with a Power Envelope of 75 W or less, ranked by TOPS.
+
+Rank	Module	AI performance	Power envelope	Memory	Source
+1	Jetson T4000	600 TOPS (basis not stated)	40–70 W	64 GB	NVIDIA_Jetson_T4000_datasheet.pdf, p.1
+2	Jetson AGX Orin 64GB	275 TOPS (INT8, sparse, from the summary, p.1)	15–60 W	64 GB	NVIDIA_Jetson_AGX_Orin_64GB_datasheet.pdf, p.1
+3	Jetson AGX Orin Industrial	248 TOPS (INT8, sparsity not stated, from the summary, p.1)	15–75 W	64 GB	NVIDIA_Jetson_AGX_Orin_Industrial_datasheet.pdf, p.1
+Jetson T4000: the table also lists 1,200 FP4 TFLOPS, a different unit from TOPS (Source: NVIDIA_Jetson_T4000_datasheet.pdf, p.1). The vendor's summary line says "over 4x AGX Orin AI compute"; the table lists 600 TOPS, and the headline figure uses FP4 (product summary, p.1). The spec table has no form factor row.
+Both AGX Orin modules: the spec tables have no FP4 row and no Super mode rows.
+
+Excluded: Jetson AGX Thor T5000, IGX T5000 and IGX Thor Developer Kit Mini each list a 130 W maximum (Source: their datasheets, p.1). 2 end-of-life products not shown.
+
+Not recommended (partial matches):
+
+AIB-MN33-S1: no Power Envelope row; the table lists 78 W Max Power Consumption, which is over your 75 W limit (Source: Aetina_AIB_MN33_S1_datasheet.pdf, p.1).
+IGX Orin 700: no Power Envelope row; the vendor's summary line says "up to 125 W without dGPU" (product summary, p.1).
+
+Check before you choose
+
+On FP32 the order changes: the tables list 4.7 TFLOPS for Jetson T4000 and 5.3 TFLOPS for Jetson AGX Orin 64GB (Source: both datasheets, p.1).
+Jetson AGX Orin Industrial's stated maximum is 75 W and you asked for 75 W, so there is no margin.
+
+Is 75 W for the compute module alone or for the whole system?

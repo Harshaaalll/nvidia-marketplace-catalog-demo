@@ -1,0 +1,6 @@
+Jetson Orin Nano 8GB power, from the spec table
+
+Base mode (default): 7 W to 15 W (Source: NVIDIA_Jetson_Orin_Nano_8GB_datasheet.pdf, p.1)
+Super mode: 7 W to 25 W (Source: NVIDIA_Jetson_Orin_Nano_8GB_datasheet.pdf, p.1)
+
+Both ranges are rows in the spec table on page 1 of the datasheet. The vendor's summary line on the same page says "7–25W", which matches the Super mode row, not base mode (product summary, p.1).

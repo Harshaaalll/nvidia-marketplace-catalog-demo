@@ -101,6 +101,9 @@ not on the TOPS row [13].
 - `test_agent_tools.py`: the five demo queries, the two pocket queries, the mode rules, the comparability
   cases, the EOL count line, one JSON line per hand-off.
 
+- `test_demo_docs.py`: the demo documents quote each recorded transcript word for word, and no placeholder
+  is left in them. These tests need no PDFs.
+
 ## 9. What we will not build
 A vector database, a web UI, OCR, any LLM in the pipeline, LLM extraction of free text, or per-vendor layout
 profiles. The last two are in the README as "proposed for next customers, not built" [38, 39].
