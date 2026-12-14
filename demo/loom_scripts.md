@@ -3,8 +3,7 @@
 Two recordings, about 4:30 each. These are outlines, not word-for-word scripts. Speak from the bullets.
 
 Every number below comes from the build log, the tests or the recorded transcripts of 12 December 2026.
-Figures about Rapidflare itself are marked "to be checked" and must be read from Rapidflare's own page
-before recording.
+The Rapidbench figures were read from Rapidflare's own page on 12 December 2026 (version 0.0.4).
 
 ## Before recording
 
@@ -57,6 +56,9 @@ Screen: the Excel file. Products, then Sources, then QA_Flags.
     table, 4 only in the summary, 9 nowhere.
 - A blank cell means "no row in the spec table". It never means "No".
 - 89 QA flags, each marked for customers (10) or for Sales (79).
+- The Rapidbench page lists problems that also showed up in these 20 datasheets: a spec that changes with
+  power mode, a missing value that means "unknown" and not "no", and sources that disagree. Its query types
+  include selection and compare, which are my queries 3 and 2.
 
 ### 2:00 to 2:40. The agent
 Screen: one recorded answer (query 3) and the tool list.
@@ -103,8 +105,9 @@ Say first: nothing in this part is built.
 - The attribute dictionary is shared, so each new customer adds less.
 - Later, behind the same gate: reading the summary free text, such as the 73 untouched clauses.
 - It is not hands-off. A person approves the mapping and samples the result.
-- Rapidbench, Rapidflare's benchmark of frontier AI models: figures to be checked on Rapidflare's own page
-  before recording. Do not quote a figure from memory.
+- Rapidbench, Rapidflare's benchmark of frontier AI models (version 0.0.4): 116 product queries. Leading
+  models reached about 17% with no tools and about 48% with web search. About 92% through the Rapidflare
+  MCP. The Rapidflare agent scored 95%.
 
 ---
 
@@ -157,7 +160,8 @@ Type: "What's the price and lead time for 1,000 Jetson AGX Orin 64GB modules?"
   apart; AI performance is ranked only when it is like for like; end-of-life products stay out of customer
   answers. Ask any vendor to show you the same four on your datasheets.
 - Rapidflare's own line: "Grounded in your documentation, with a source on every line."
-- Rapidbench, Rapidflare's benchmark of frontier AI models: figures to be checked on Rapidflare's own page
-  before recording. Do not quote a figure from memory.
+- Rapidbench, Rapidflare's benchmark of frontier AI models (version 0.0.4): 116 product queries. Leading
+  models reached about 17% with no tools and about 48% with web search. About 92% through the Rapidflare
+  MCP. The Rapidflare agent scored 95%.
 - Next step, as a question: send us your full datasheet set and the three questions your engineers get most
   often, and we run this on your real catalog.

@@ -179,7 +179,8 @@ pdfplumber): all 466 table rows (spec type, attribute and value together) matche
 and no PDF table row was missing from the catalog.
 
 The summary paragraph is where it falls short. The patterns are generic by rule: none may exist for one
-product's sentence.
+product's sentence. The patterns name no product, but they were written after reading these 20 summaries, so
+they fit this vendor's writing style and will find less on a new vendor.
 
 | Shortfall | Measured |
 | --- | --- |

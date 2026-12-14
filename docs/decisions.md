@@ -132,7 +132,7 @@ Phase 3 (12 December 2026):
 88. The Demo Pack claims nothing that was not built or measured. It says the agent runs in Claude Desktop on a laptop and is not on the prospect's website. It says a follow-up is one line in a local log file and that nothing is sent.
 89. The Sales view of query 3 is shown from the recording, in the call and in Loom 2. Changing server means quitting and restarting Claude Desktop.
 90. The backup Claude Project has no log. Its prompt has the same voice rules, and it never says a request was logged. It says "I could not log this request here. Please send it to Sales." Status stays "prepared, not tested".
-91. The Loom outlines mark figures about Rapidflare itself (Rapidbench) as "to be checked on Rapidflare's own page before recording". No figure about Rapidflare is quoted from memory.
+91. The Rapidbench figures in the Loom outlines were read from Rapidflare's own page on 12 December 2026 (version 0.0.4) by the author, not by the build: 116 product queries; leading models about 17% with no tools and about 48% with web search; about 92% through the Rapidflare MCP; the Rapidflare agent 95%. No figure about Rapidflare is quoted from memory. Loom 1 names only the overlap that the page itself lists: a spec that changes with power mode, a missing value that means "unknown" and not "no", sources that disagree, and the query types selection and compare. It claims no more.
 
 ### Measured shortfalls to report in the README (no product-specific patterns will be added for these)
 - The agent has hand-written rules tuned on this catalog: `SUMMARY_NOT_ABOUT`, `RELATED_TABLE_FIELDS`, `CONDITIONAL_RULES` and the keyword list per field (`SUMMARY_TERMS`), all in `agent/catalog_api.py`. A new catalog needs new ones.
