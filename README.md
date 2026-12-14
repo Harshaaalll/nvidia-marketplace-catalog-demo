@@ -77,26 +77,41 @@ The pipeline itself uses only the first three. There is no pandas.
 
 ## 2. End-to-end workflow
 
+The diagram shows the path from the 20 PDFs through the pipeline to the Excel catalog, and from the catalog to the demo agent.
+
 ```mermaid
 flowchart TD
-    subgraph P["Part I: pipeline. Code and config only, no LLM"]
-        A["20 datasheet PDFs"] --> B["extract.py<br/>title, summary paragraph,<br/>table rows with their page"]
-        B --> C["normalize.py + config/attributes.yaml<br/>printed name -> canonical key,<br/>numbers, ranges, units, modes"]
-        B --> D["summary_facts.py<br/>generic patterns only,<br/>each value keeps its clause"]
-        C --> F[("Fact list<br/>652 values, each with<br/>file + page + source type")]
-        D --> F
-        E["classify.py, relationships.py<br/>derived identity and links,<br/>each with its rule"] --> F
-        F --> G["qa.py<br/>89 flags, each with an audience"]
-        F --> H["write_excel.py"]
-        G --> H
-        H --> I["Excel catalog (7 sheets)<br/>+ products.csv, facts.csv"]
+    A["20 datasheet PDFs<br/>25 pages"]:::input
+    subgraph P["Part I - Pipeline: code and config only, no LLM"]
+        direction LR
+        B["Extract<br/>title, summary,<br/>table rows + page"]:::code
+        C["Normalize<br/>77 attribute names to<br/>keys, units, types"]:::code
+        D["Summary patterns<br/>each value keeps<br/>its clause"]:::code
+        E["Fact list<br/>652 values, each with<br/>file + page"]:::data
+        G["QA checks<br/>89 flags"]:::flag
+        B --> C --> E
+        B --> D --> E
+        E --> G
     end
-    subgraph Q["Part II: demo agent"]
-        I --> J["agent/catalog_api.py<br/>filter, compare, rank.<br/>Mode rules live here"]
-        J --> K["agent/mcp_server.py<br/>5 tools over stdio"]
-        K --> L["Claude Desktop<br/>customer server or Sales server"]
-        J --> M["logs/followups.jsonl<br/>local log of follow-up requests"]
+    H["Excel catalog<br/>7 sheets + CSV exports"]:::output
+    subgraph Q["Part II - Demo agent: code decides, the model explains"]
+        direction LR
+        J["Catalog API<br/>filter, compare, rank<br/>mode rules in code"]:::code
+        K["MCP server<br/>5 tools"]:::code
+        L["Claude Desktop<br/>customer or Sales server"]:::agent
+        M["Follow-up log<br/>local file"]:::data
+        J --> K --> L
+        J --> M
     end
+    A --> P
+    P --> H
+    H --> Q
+    classDef input fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+    classDef code fill:#f1f5f9,stroke:#475569,color:#0f172a
+    classDef data fill:#fef3c7,stroke:#b45309,color:#0f172a
+    classDef flag fill:#fee2e2,stroke:#b91c1c,color:#0f172a
+    classDef output fill:#dcfce7,stroke:#15803d,color:#0f172a
+    classDef agent fill:#ede9fe,stroke:#6d28d9,color:#0f172a
 ```
 
 A test (`tests/test_no_llm.py`) scans every import under `src/rf_catalog/`. It fails if an AI library or an AI
@@ -123,6 +138,28 @@ filter, rank or recommend on. The Attributes sheet gives the reason for each. Th
 ---
 
 ## 4. The catalog format, and why
+
+The diagram shows six sheets of the workbook and how they relate.
+
+```mermaid
+flowchart TD
+    F["Facts<br/>652 values, one per row<br/>file, page, source type"]:::data
+    P["Products<br/>20 rows x 95 columns<br/>for filtering and comparing"]:::output
+    S["Sources<br/>same grid as Products<br/>file and page in every cell"]:::output
+    Q["QA_Flags<br/>89 notes<br/>10 for customers, 79 for Sales"]:::flag
+    A["Attributes<br/>meaning, unit and tier<br/>of every key"]:::code
+    R["Relationships<br/>23 links<br/>system to module"]:::code
+    F --> P
+    F --> S
+    F --> Q
+    F --> R
+    A -.-> P
+    P -. "same cell, same place" .- S
+    classDef code fill:#f1f5f9,stroke:#475569,color:#0f172a
+    classDef data fill:#fef3c7,stroke:#b45309,color:#0f172a
+    classDef flag fill:#fee2e2,stroke:#b91c1c,color:#0f172a
+    classDef output fill:#dcfce7,stroke:#15803d,color:#0f172a
+```
 
 One workbook, seven sheets.
 
@@ -164,6 +201,14 @@ The choices behind it:
 ---
 
 ## 5. Where extraction fell short
+
+The pie chart shows how many of the 134 summary clauses a pattern touched, and how many no pattern touched.
+
+```mermaid
+pie showData title 134 summary clauses
+    "Read by a pattern" : 61
+    "Not read by any pattern" : 73
+```
 
 Table extraction: 466 table values were read. None failed to parse, and all 77 attribute names were mapped.
 Two automatic checks run in the tests:
@@ -234,6 +279,15 @@ None of this is in the build. Section 9 says how I would add it without giving u
 
 ## 6. What I noticed when reviewing the catalog
 
+The pie chart shows where the 15 products with a TOPS row state the basis of that figure.
+
+```mermaid
+pie showData title Where the 15 TOPS figures state their basis
+    "In the spec table" : 2
+    "Only in the summary" : 4
+    "Nowhere" : 9
+```
+
 1. **Headline figures are often Super mode figures.** All 4 summary-vs-table conflicts are a summary quoting a
    Super mode number without saying so, or next to a base-mode table row: Jetson Orin Nano 8GB (power, memory
    bandwidth), Jetson Orin NX 16GB (power), AIB-MN33-S1 (117 TOPS against 70 TOPS in base mode).
@@ -293,6 +347,22 @@ The 21 tests in `tests/test_demo_docs.py` need no PDFs.
 **Design rule: code decides, the model explains.** The model never filters or ranks from memory. It calls
 tools, and each tool result carries the file, page and source type of every value.
 
+The diagram shows one customer question (demo query 3) going from Claude Desktop to the catalog tools and back.
+
+```mermaid
+sequenceDiagram
+    participant U as Customer
+    participant C as Claude Desktop
+    participant T as Catalog tools
+    participant X as Excel catalog
+    U->>C: Fanless system at -20 C with PoE and 5G?
+    C->>T: search_products with 4 requirements
+    T->>X: read values and sources
+    X-->>T: values, each with file and page
+    T-->>C: match, partial match, excluded, EOL count
+    C-->>U: answer with a source on every line
+```
+
 | Tool | What it does |
 | --- | --- |
 | `list_attributes` | The fields that can be filtered, with meaning, unit and coverage |
@@ -308,6 +378,23 @@ Rules that live in code (`agent/catalog_api.py`), not in the prompt:
   to. The customer client connects only to the customer server, so the model never has a Sales tool to pick.
   Customer mode never lists an end-of-life product: it returns a count only ("1 end-of-life product not
   shown"). Sales mode lists them, labelled EOL.
+
+  The diagram shows the same question (demo query 3) on the two servers, as recorded.
+
+  ```mermaid
+  flowchart LR
+      Q["Same question:<br/>fanless, -20 C, PoE, 5G"]:::input
+      CS["Customer server<br/>RF_MODE = customer"]:::code
+      SS["Sales server<br/>RF_MODE = sales"]:::code
+      CA["EAC-2100<br/>1 end-of-life product not shown"]:::output
+      SA["EAC-2100 and J2012<br/>J2012 labelled EOL"]:::flag
+      Q --> CS --> CA
+      Q --> SS --> SA
+      classDef input fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+      classDef code fill:#f1f5f9,stroke:#475569,color:#0f172a
+      classDef flag fill:#fee2e2,stroke:#b91c1c,color:#0f172a
+      classDef output fill:#dcfce7,stroke:#15803d,color:#0f172a
+  ```
 - **A missing value never passes or fails a filter.** The product becomes a partial match, and a partial
   match is never a recommendation.
 - **"Not stated" means not in the table and not in the summary.** When a field has no table row, the tool says
@@ -365,6 +452,34 @@ It is prepared, not tested. It has no code-enforced rules and no follow-up log.
 ---
 
 ## 9. Automation plan: proposed, not built
+
+Nothing in this diagram is built: it shows the proposed steps for a new customer's datasheets.
+
+```mermaid
+flowchart LR
+    subgraph PR["Proposed, not built"]
+        direction LR
+        A["New customer<br/>datasheets"]:::input
+        B["LLM drafts<br/>layout profile and<br/>attribute mappings"]:::agent
+        C["Person approves<br/>the config change"]:::human
+        D["Code extracts<br/>the values"]:::code
+        E{"Value found word for word<br/>on its cited page?"}:::data
+        F["Catalog"]:::output
+        G["Rejected<br/>and flagged"]:::flag
+        H["Person checks<br/>a sampled golden set"]:::human
+        A --> B --> C --> D --> E
+        E -- yes --> F
+        E -- no --> G
+        F --> H
+    end
+    classDef input fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+    classDef code fill:#f1f5f9,stroke:#475569,color:#0f172a
+    classDef data fill:#fef3c7,stroke:#b45309,color:#0f172a
+    classDef flag fill:#fee2e2,stroke:#b91c1c,color:#0f172a
+    classDef output fill:#dcfce7,stroke:#15803d,color:#0f172a
+    classDef agent fill:#ede9fe,stroke:#6d28d9,color:#0f172a
+    classDef human fill:#ffedd5,stroke:#c2410c,color:#0f172a
+```
 
 **Nothing in this section is built.** This build has no LLM in ingestion. This is how I would scale the work
 to many companies, and it is a proposal.
